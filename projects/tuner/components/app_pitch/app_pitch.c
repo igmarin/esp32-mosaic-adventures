@@ -25,9 +25,12 @@
 /** The first peak reaching this fraction of the highest peak is the period (McLeod's k). */
 #define PEAK_FRACTION 0.9f
 
-/** Second pass: low-pass at this multiple of the first result, never above LOWPASS_MAX_HZ. */
-#define LOWPASS_RATIO 3.0f
-#define LOWPASS_MAX_HZ 3600.0f
+/**
+ * Second pass: low-pass at this multiple of the first result, never above LOWPASS_MAX_HZ.
+ * Too few harmonics make low notes noisy; too many bring back the inharmonic bias on high notes.
+ */
+#define LOWPASS_RATIO 5.0f
+#define LOWPASS_MAX_HZ 2000.0f
 /** Second pass: samples dropped while the low-pass settles. */
 #define SETTLE_SAMPLES 256
 /** Second pass searches the first result within plus or minus this fraction. */
@@ -207,7 +210,8 @@ bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], 
     }
 
     /* Strings are slightly inharmonic, which pulls the first pass a few cents sharp; a low-pass that keeps
-     * only the lowest harmonics gives a cleaner period. */
+     * only the lowest few harmonics (about five) gives a cleaner period, and the cap keeps the cutoff low
+     * enough on high notes to cut the inharmonic upper harmonics. */
     for (int i = 0; i < APP_PITCH_WINDOW; i++) {
         pitch->filtered[i] = window[i];
     }

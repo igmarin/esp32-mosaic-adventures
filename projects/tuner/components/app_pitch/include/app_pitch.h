@@ -62,7 +62,8 @@ void app_pitch_decimate(app_pitch_t *pitch, const int16_t *stereo, size_t frames
  * @param hz     Receives the frequency in Hz, about 27 to 1150, only when the result is true.
  *               Left untouched otherwise.
  * @return true when the window holds one clear note that is loud enough; false for
- *         silence, noise, hum or anything else without a clear pitch.
+ *         silence, noise or anything else without a clear pitch. A steady hum above the
+ *         level threshold has a clear pitch and is reported as a note.
  */
 bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], float *hz);
 

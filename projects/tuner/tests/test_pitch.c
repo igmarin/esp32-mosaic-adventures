@@ -32,7 +32,10 @@ static float pluck_error(float hz, float cut_hz, float snr_db, unsigned seed, fl
     return fabsf(cents_between(got, hz));
 }
 
-/** Every string, detuned by -40, 0 and +40 cents, must stay within the limit. */
+/** Seeds tried for each string and detuning. */
+#define SEEDS 10
+
+/** Every string, detuned by -40, 0 and +40 cents, must stay within the limit for SEEDS different seeds. */
 static void check_all_strings(const char *name, float cut_hz, float snr_db, float limit)
 {
     static const float DETUNE[] = {-40.0f, 0.0f, 40.0f};
@@ -41,9 +44,11 @@ static void check_all_strings(const char *name, float cut_hz, float snr_db, floa
     for (size_t s = 0; s < N_STRINGS; s++) {
         for (size_t d = 0; d < 3; d++) {
             float hz = STRINGS[s] * powf(2.0f, DETUNE[d] / 1200.0f);
-            float err = pluck_error(hz, cut_hz, snr_db, seed++, 1.0f);
-            worst = fmaxf(worst, err);
-            CHECK(err <= limit);
+            for (int k = 0; k < SEEDS; k++) {
+                float err = pluck_error(hz, cut_hz, snr_db, seed++, 1.0f);
+                worst = fmaxf(worst, err);
+                CHECK(err <= limit);
+            }
         }
     }
     printf("%s: worst error %.2f cents (limit %.0f)\n", name, worst, limit);
@@ -61,9 +66,13 @@ static void test_all_strings_weak_bass(void)
 
 static void test_highest_note(void)
 {
-    float err = pluck_error(987.77f, 150.0f, 20.0f, 7, 1.0f);
-    printf("test_highest_note: error %.2f cents (limit 5)\n", err);
-    CHECK(err <= 5.0f);
+    float worst = 0.0f;
+    for (unsigned seed = 1; seed <= SEEDS; seed++) {
+        float err = pluck_error(987.77f, 150.0f, 20.0f, seed, 1.0f);
+        worst = fmaxf(worst, err);
+        CHECK(err <= 5.0f);
+    }
+    printf("test_highest_note: worst error %.2f cents (limit 5)\n", worst);
 }
 
 static void test_clipped_pluck(void)
@@ -96,7 +105,8 @@ static void test_quiet_hum(void)
 {
     float window[APP_PITCH_WINDOW];
     float hz = 0.0f;
-    /* A sine of amplitude a has RMS a / sqrt(2). */
+    /* Covers only the level threshold: a louder steady hum has a clear pitch and is reported as a note.
+     * A sine of amplitude a has RMS a / sqrt(2). */
     for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
         window[i] = 0.001f * sqrtf(2.0f) * sinf(6.2831853f * 60.0f * (float)i / APP_PITCH_RATE_HZ);
     }

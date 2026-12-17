@@ -49,7 +49,7 @@ A desk tuner for guitar and bass that runs on the ESP-Mosaico. It listens all th
 1. Read the microphone at 48 kHz, keep one channel, low-pass and decimate to 8 kHz.
 2. Analyze a 256 ms window (2048 samples).
 3. First pass: McLeod pitch method over the full range to find the note.
-4. Second pass: low-pass the window at three times that frequency and measure again within ±10 %.
+4. Second pass: low-pass the window at five times that frequency, at most 2000 Hz, and measure again within ±10 %.
 5. Convert to note and cents with A4 = 440 Hz.
 
 The second pass exists because the upper harmonics of real strings run sharp and bias a single pass. With simulated strings, whose low end was cut to imitate a small microphone, 132 of 132 notes were right with both methods. Median error was 1 to 12 cents with one pass and 0.1 to 1.6 cents with two.
