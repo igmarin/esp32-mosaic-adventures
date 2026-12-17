@@ -185,6 +185,68 @@ static void test_vibrates_on_new_note(void)
     CHECK(buzzes == 2);
 }
 
+/** Feed the same reading `times` times and return how many updates vibrated. */
+static int buzzes_of(tuner_model_t *m, float hz, int times)
+{
+    int buzzes = 0;
+    for (int i = 0; i < times; i++) {
+        buzzes += tuner_model_update(m, TUNER_GUITAR, true, hz).vibrate;
+    }
+    return buzzes;
+}
+
+static void test_silence_does_not_rearm(void)
+{
+    tuner_model_t m;
+    tuner_model_init(&m);
+    int buzzes = buzzes_of(&m, 110.0f, 3);
+    miss(&m, TUNER_GUITAR, 4);
+    buzzes += buzzes_of(&m, 110.0f, 3);
+    CHECK(buzzes == 1);
+}
+
+static void test_stray_after_silence(void)
+{
+    const float strays[] = {detune(110.0f, 20.0f), 146.832f};
+    for (int s = 0; s < 2; s++) {
+        tuner_model_t m;
+        tuner_model_init(&m);
+        int buzzes = buzzes_of(&m, 110.0f, 3);
+        miss(&m, TUNER_GUITAR, 4);
+        buzzes += buzzes_of(&m, strays[s], 1);
+        buzzes += buzzes_of(&m, 110.0f, 4);
+        CHECK(buzzes == 1);
+    }
+}
+
+static void test_new_note_after_silence(void)
+{
+    tuner_model_t m;
+    tuner_model_init(&m);
+    int buzzes = buzzes_of(&m, 110.0f, 3);
+    miss(&m, TUNER_GUITAR, 4);
+    buzzes += buzzes_of(&m, 146.832f, 3);
+    CHECK(buzzes == 2);
+}
+
+static void test_gap_view(void)
+{
+    tuner_model_t m;
+    tuner_model_init(&m);
+    /* 110 Hz is MIDI 45: nearest guitar string 1 (A2), nearest bass string 3 (G2). */
+    CHECK(feed(&m, TUNER_GUITAR, 110.0f, 3).string_index == 1);
+    tuner_view_t v = miss(&m, TUNER_BASS, 1);
+    CHECK(v.has_note && strcmp(v.note, "A") == 0 && !v.vibrate);
+    CHECK(v.string_index == 3);
+}
+
+static void test_halfway(void)
+{
+    tuner_view_t v = settle(TUNER_GUITAR, detune(110.0f, 50.0f));
+    CHECK(v.cents >= -50 && v.cents <= 50);
+    CHECK((v.cents > 0 && v.hint == TUNER_HINT_DOWN) || (v.cents < 0 && v.hint == TUNER_HINT_UP));
+}
+
 int main(void)
 {
     test_in_tune();
@@ -203,6 +265,11 @@ int main(void)
     test_edge_jitter();
     test_vibrates_again();
     test_vibrates_on_new_note();
+    test_silence_does_not_rearm();
+    test_stray_after_silence();
+    test_new_note_after_silence();
+    test_gap_view();
+    test_halfway();
     puts("test_model: all passed");
     return 0;
 }

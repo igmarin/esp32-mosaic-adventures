@@ -63,7 +63,8 @@ void tuner_model_init(tuner_model_t *model);
  * not flicker. Up to three missed updates in a row keep the last note on screen; the
  * fourth clears it. Vibration fires once when the shown note first gets within 3 cents,
  * and again only after the note changes or the offset passes 6 cents; silence alone does
- * not re-arm it.
+ * not re-arm it. Only a full median of three readings can vibrate or re-arm, so after
+ * silence the first two readings never do.
  *
  * @param model      Instance from tuner_model_init(); updated.
  * @param instrument Instrument for the nearest string; may differ between calls.

@@ -105,14 +105,17 @@ tuner_view_t tuner_model_update(tuner_model_t *model, tuner_instrument_t instrum
     push(model, hz);
     tuner_view_t view = make_view(model, instrument, &midi, &cents);
 
-    if (midi != model->last_midi || abs(cents) > REARM_CENTS) {
-        model->armed = true;
-    }
-    model->last_midi = midi;
-    /* Wait for a full median, so a wrong first reading cannot buzz and then be corrected. */
-    if (model->count == MEDIAN_SIZE && model->armed && view.hint == TUNER_HINT_IN_TUNE) {
-        model->armed = false;
-        view.vibrate = true;
+    /* Arming and vibration use only a full median. The newest reading alone is unsettled, so a
+     * stray one after silence must neither re-arm nor change the note we compare against. */
+    if (model->count == MEDIAN_SIZE) {
+        if (midi != model->last_midi || abs(cents) > REARM_CENTS) {
+            model->armed = true;
+        }
+        model->last_midi = midi;
+        if (model->armed && view.hint == TUNER_HINT_IN_TUNE) {
+            model->armed = false;
+            view.vibrate = true;
+        }
     }
     return view;
 }
