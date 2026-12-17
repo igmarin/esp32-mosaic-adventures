@@ -1,37 +1,37 @@
 # ESP32 Mosaic Adventures
 
-Apps para el [ESP-Mosaico](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp-mosaico/user_guide.html) de Espressif, creadas entre Claude y yo.
+Apps for Espressif's [ESP-Mosaico](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp-mosaico/user_guide.html), built by Claude and me.
 
 ## Apps
 
-| App | Qué hace | Estado |
+| App | What it does | Status |
 |---|---|---|
-| Afinador | Afinador cromático para guitarra y bajo, con el micrófono de la placa | En diseño |
-| Despertar la Mac | Detecta que me acerco, me reconoce con la cámara y despierta la Mac por USB | Idea |
+| Tuner | Chromatic tuner for guitar and bass, using the board's microphone | In design |
+| Wake the Mac | Notices when I approach, recognizes me with the camera and wakes the Mac over USB | Idea |
 
 ## Hardware
 
-- **Placa:** ESP-Mosaico (ESP32-S31), pantalla táctil de 480 × 480, micrófono, bocina y vibración.
-- **Módulo de cámara:** solo funciona en la ranura izquierda.
-- **Módulo de interacción:** sensor de movimiento (PIR), luz, LED y botones. Va en cualquiera de las dos ranuras.
+- **Board:** ESP-Mosaico (ESP32-S31) with a 480 × 480 touch display, microphone, speaker and vibration motor.
+- **Camera module:** works in the left slot only.
+- **Interaction module:** motion sensor (PIR), light sensor, LEDs and buttons. Works in either slot.
 
-Conecta y quita los módulos con la placa apagada.
+Power the board off before inserting or removing a module.
 
-## Estructura
+## Layout
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `projects/` | Las apps, una carpeta por cada una (todavía no hay ninguna) |
-| `mosaico.py` | Comando para crear, simular e instalar apps |
-| `.mosaico.json` | Configuración que lee ese comando |
-| `submodule/esp-mosaico-utils` | [Herramientas de Espressif](https://github.com/esp-mosaico/esp-mosaico-utils) |
-| `submodule/esp-mosaico-bsp` | [Código base de la placa](https://github.com/esp-mosaico/esp-mosaico-bsp) |
+| `projects/` | The apps, one folder each (none yet) |
+| `mosaico.py` | Command to create, simulate and install apps |
+| `.mosaico.json` | Configuration read by that command |
+| `submodule/esp-mosaico-utils` | [Espressif's tools](https://github.com/esp-mosaico/esp-mosaico-utils) |
+| `submodule/esp-mosaico-bsp` | [Board support code](https://github.com/esp-mosaico/esp-mosaico-bsp) |
 
-Los submódulos son enlaces a una versión exacta del código de Espressif, que conserva sus propias licencias.
+The submodules point to exact versions of Espressif's code, which keeps its own licenses.
 
-## Preparar el proyecto
+## Setup
 
-Necesitas Git 2.28 y Python 3.10, o versiones más nuevas.
+You need Git 2.28 and Python 3.10, or newer.
 
 ```sh
 git clone --recurse-submodules https://github.com/igmarin/esp32-mosaic-adventures.git
@@ -39,19 +39,19 @@ cd esp32-mosaic-adventures
 python3 mosaico.py doctor
 ```
 
-`doctor` dice qué falta instalar. Para compilar también se necesita ESP-IDF; las instrucciones se agregarán con la primera app.
+`doctor` reports what is still missing. Building also requires ESP-IDF; instructions will come with the first app.
 
-## Si la placa no arranca
+## If the board does not start
 
-1. Apágala y conéctala a la computadora con un cable USB de datos.
-2. Mantén presionado **BOOT** (a la izquierda del USB-C), presiona **POWER** una vez y suelta **BOOT**.
-3. Abre el [actualizador oficial](https://mosaico.espressif.com/firmware-update/), conecta la placa e instala la versión recomendada de Vibe Mode. Puede borrar los datos de la placa.
-4. Cuando termine, presiona **POWER** para encenderla.
+1. Power it off and connect it to the computer with a USB data cable.
+2. Hold **BOOT** (left of the USB-C port), press **POWER** once, then release **BOOT**.
+3. Open the [official updater](https://mosaico.espressif.com/firmware-update/), connect the board and install the recommended Vibe Mode version. This may erase the data on the board.
+4. When it finishes, press **POWER** to turn the board on.
 
-## Claves y datos privados
+## Secrets and private data
 
-Este repositorio es público. Las claves de Wi-Fi, los archivos `.env` y las fotos o datos de reconocimiento facial no se suben.
+This repository is public. Never commit Wi-Fi passwords, `.env` files, or face photos and recognition data.
 
-## Licencia
+## License
 
 [MIT](LICENSE)

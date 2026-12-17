@@ -1,5 +1,5 @@
-# Credenciales. sdkconfig puede guardar la clave del Wi-Fi en texto plano;
-# la configuración compartida va en sdkconfig.defaults, sin claves.
+# Secrets. sdkconfig can hold the Wi-Fi password in plain text;
+# shared settings go in sdkconfig.defaults, without secrets.
 sdkconfig
 sdkconfig.old
 sdkconfig.backup
@@ -10,7 +10,7 @@ sdkconfig.local.defaults
 *.key
 *.pem
 
-# Compilación y dependencias descargadas (ESP-IDF)
+# Build output and downloaded dependencies (ESP-IDF)
 build/
 build-*/
 build_*/
@@ -20,7 +20,7 @@ compile_commands.json
 *.map
 *.irisfw
 
-# Herramientas del Mosaico
+# Mosaico tools
 .codex-runs/
 /.mosaico-state/
 /.tools/
@@ -32,7 +32,7 @@ __pycache__/
 *.py[cod]
 .venv*/
 
-# Editores, agentes y sistema
+# Editors, agents and operating system
 .DS_Store
 .idea/
 .vscode/
