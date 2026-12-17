@@ -6,8 +6,8 @@ CFLAGS := -std=c11 -Wall -Wextra -Wdocumentation -Werror -fsanitize=address,unde
 LDLIBS := -lm
 
 # Module sources and include directories under test. Later tasks extend these.
-MODULE_SRCS :=
-MODULE_INCLUDES :=
+MODULE_SRCS := ../components/app_pitch/app_pitch.c
+MODULE_INCLUDES := -I../components/app_pitch/include
 
 BUILD := build
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
