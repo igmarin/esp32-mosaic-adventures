@@ -1,0 +1,78 @@
+# ESP-Mosaico tuner
+
+Created with `python mosaico.py project init my_app`.
+The same GSP scene and portable C UI run on PC and ESP-Mosaico.
+
+From the workspace root:
+
+```sh
+python mosaico.py project sim --project projects/tuner --interactive
+python mosaico.py recover
+python mosaico.py iris system-update --project projects/tuner
+```
+
+Run `recover` before the first install on a blank or unverified device.
+Use `system-update` for new apps or changed resources/layouts. Use `app-update`
+only for code changes with an identical full partition table and resources.
+
+To add an Iris UART link, run from the generated project directory with ESP-IDF
+activated:
+
+```sh
+idf.py -B build-uart -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.application.defaults;sdkconfig.uart.defaults" build
+```
+
+For USB Serial/JTAG, replace `uart` with `usj` in the build directory and overlay
+filename. These optional overlays retain the default transports. UART uses the
+UART0 console pins at 115200 baud. Separate build directories keep each generated
+`sdkconfig` independent; changing defaults does not override an existing config.
+
+Application components:
+
+- `components/app_hello`: portable UI behavior and private controller state.
+- `components/app_display`: BSP-to-GSP display and optional touch policy.
+- `main`: device startup and dependency composition only.
+- `components/app_hello/host`: desktop adapter and its separate CMake build,
+  reusing the same controller and public header; excluded from the ESP32 build.
+- `components/app_hello/ui/main.json`: authored scene; generated bindings and bundles stay in the build.
+
+`project sim` discovers a unique scene under `components/*/ui/main.json` (or the
+older root `ui/main.json`). With multiple scenes, select one using `--scene PATH`,
+relative to the project. This previews only that scene; omit `--scene` to run the
+PC backend and its compiled application behavior.
+
+Dependency direction is `main -> app_hello -> ESP-GSP`,
+and `main -> app_display -> BSP/ESP-GSP`. No application component depends on
+`main` or on its sibling. Public headers live in `include/`; private state stays
+in implementation files. Each component README includes its contract and usage.
+
+The tuner uses no Wi-Fi, accounts or stored configuration.
+[`AGENTS.md`](AGENTS.md) carries the project conventions.
+
+When adding behavior, keep `main` as a composition root. Add cohesive `app_*`
+components only for independent responsibilities, declare public/private CMake
+dependencies explicitly, and keep the graph acyclic. Avoid cross-module globals;
+pass handles, context and value snapshots. Keep each public API comment within
+three lines, describing its purpose and key preconditions/results. Put detailed
+ownership, lifecycle, threading and timeout contracts in the component README;
+document units and ranges beside fields.
+Third-party dependencies retain upstream names. Pins and workspace overrides live
+in `main/idf_component.yml` and the root CMake configuration. Apply local patches
+in a dedicated dependency checkout and select it with `override_path`; never edit
+`managed_components/` in place.
+
+Projects created with older templates may need to register their local Iris
+checkout explicitly so ESP-IDF trusts its `idf.py` extension. Before
+`include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/mosaico_idf_project.cmake")`, add:
+
+```cmake
+set(MOSAICO_ESP_IRIS_ROOT "${MOSAICO_UTILS_ROOT}/ESP-Iris")
+list(APPEND EXTRA_COMPONENT_DIRS "${MOSAICO_ESP_IRIS_ROOT}/components/esp_iris")
+```
+
+For a separate Iris checkout, set `MOSAICO_ESP_IRIS_ROOT` to its actual path,
+matching `main/idf_component.yml`. Then run `idf.py reconfigure` in the activated
+ESP-IDF environment and retry `mosaico.py iris system-update` from the workspace.
+
+Architecture and API semantics require code review; formatter/static-analysis
+success alone does not establish those contracts.
