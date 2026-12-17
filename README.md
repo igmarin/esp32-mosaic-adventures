@@ -19,7 +19,27 @@ Conecta y quita los módulos con la placa apagada.
 
 ## Estructura
 
-Cada app vivirá en su propia carpeta dentro de `projects/`. Las instrucciones para compilar e instalar se agregarán con la primera app.
+| Ruta | Contenido |
+|---|---|
+| `projects/` | Las apps, una carpeta por cada una (todavía no hay ninguna) |
+| `mosaico.py` | Comando para crear, simular e instalar apps |
+| `.mosaico.json` | Configuración que lee ese comando |
+| `submodule/esp-mosaico-utils` | [Herramientas de Espressif](https://github.com/esp-mosaico/esp-mosaico-utils) |
+| `submodule/esp-mosaico-bsp` | [Código base de la placa](https://github.com/esp-mosaico/esp-mosaico-bsp) |
+
+Los submódulos son enlaces a una versión exacta del código de Espressif, que conserva sus propias licencias.
+
+## Preparar el proyecto
+
+Necesitas Git 2.28 y Python 3.10, o versiones más nuevas.
+
+```sh
+git clone --recurse-submodules https://github.com/igmarin/esp32-mosaic-adventures.git
+cd esp32-mosaic-adventures
+python3 mosaico.py doctor
+```
+
+`doctor` dice qué falta instalar. Para compilar también se necesita ESP-IDF; las instrucciones se agregarán con la primera app.
 
 ## Si la placa no arranca
 
