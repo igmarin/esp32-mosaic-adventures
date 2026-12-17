@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the Mosaico tools pinned in submodule/."""
+
 import runpy
 import sys
 from pathlib import Path

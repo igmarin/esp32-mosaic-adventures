@@ -2,7 +2,7 @@
 # Each test_*.c is linked against MODULE_SRCS and run; any failure fails make.
 
 CC := cc
-CFLAGS := -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g
+CFLAGS := -std=c11 -Wall -Wextra -Wdocumentation -Werror -fsanitize=address,undefined -g
 LDLIBS := -lm
 
 # Module sources and include directories under test. Later tasks extend these.

@@ -1,6 +1,6 @@
 # ESP-Mosaico tuner
 
-Created with `python mosaico.py project init my_app`.
+A chromatic guitar and bass tuner, created with `python mosaico.py project init tuner`.
 The same GSP scene and portable C UI run on PC and ESP-Mosaico.
 
 From the workspace root:

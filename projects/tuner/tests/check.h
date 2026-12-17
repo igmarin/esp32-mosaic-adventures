@@ -5,14 +5,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Print file, line and expression, then exit with 1, when condition is false. */
-#define CHECK(condition)                                                      \
-    do {                                                                      \
-        if (!(condition)) {                                                   \
-            fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__,  \
-                    #condition);                                              \
-            exit(1);                                                          \
-        }                                                                     \
+/**
+ * Assert that a condition holds in a unit test.
+ *
+ * On failure, prints the file, line and expression to stderr and ends the test
+ * program with exit status 1. The condition is evaluated exactly once.
+ *
+ * @param condition Expression expected to be true.
+ */
+#define CHECK(condition)                                                                                               \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #condition);                              \
+            exit(1);                                                                                                   \
+        }                                                                                                              \
     } while (0)
 
 #endif

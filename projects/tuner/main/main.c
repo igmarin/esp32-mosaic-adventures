@@ -5,7 +5,6 @@
 #include "esp_log.h"
 #include "iris_ota_support.h"
 #include "iris_screen_mirror.h"
-#include "nvs.h"
 #include "nvs_flash.h"
 #include "ui_bundle.h"
 
@@ -17,6 +16,13 @@ static struct {
     app_hello_handle_t controller;
 } application;
 
+/**
+ * Start the device: Recovery, UI bundle, display, GSP and the controller.
+ *
+ * Called once by ESP-IDF in task context. Returns after startup; if the bundle
+ * or display fails, it returns early and Recovery stays reachable. Other
+ * errors abort through ESP_ERROR_CHECK.
+ */
 void app_main(void)
 {
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_boot_probe());

@@ -40,3 +40,6 @@ __pycache__/
 .codegraph/
 .claude/settings.local.json
 *.log
+
+# Linters
+.ruff_cache/

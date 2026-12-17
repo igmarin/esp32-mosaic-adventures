@@ -21,9 +21,14 @@ Power the board off before inserting or removing a module.
 
 | Path | Contents |
 |---|---|
-| `projects/` | The apps, one folder each (none yet) |
+| `projects/` | The apps, one folder each (`tuner`) |
 | `mosaico.py` | Command to create, simulate and install apps |
 | `.mosaico.json` | Configuration read by that command |
+| `tests/` | Python unit tests for `mosaico.py` |
+| `Makefile` | `make lint`, `make format` and `make test` |
+| `ruff.toml` | Python lint and format rules, with docstrings required |
+| `.clang-format` | C format rules |
+| `.clang-format-ignore` | Template code that the C formatter skips |
 | `submodule/esp-mosaico-utils` | [Espressif's tools](https://github.com/esp-mosaico/esp-mosaico-utils) |
 | `submodule/esp-mosaico-bsp` | [Board support code](https://github.com/esp-mosaico/esp-mosaico-bsp) |
 
@@ -40,6 +45,19 @@ python3 mosaico.py doctor
 ```
 
 `doctor` reports what is still missing. Building also requires ESP-IDF; instructions will come with the first app.
+
+## Checks
+
+Needs `ruff` and `clang-format` (or `xcrun clang-format` on macOS) on your machine.
+
+```sh
+make lint    # style and docstring checks; changes nothing
+make format  # rewrite files to match the style
+make test    # Python and C unit tests
+```
+
+Python needs a docstring on every module, class and function. C needs a Doxygen
+`/** ... */` comment on every public type and function; `-Wdocumentation` rejects malformed ones in the unit tests.
 
 ## If the board does not start
 
