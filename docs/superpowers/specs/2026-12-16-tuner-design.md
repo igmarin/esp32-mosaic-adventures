@@ -41,7 +41,8 @@ A desk tuner for guitar and bass that runs on the ESP-Mosaico. It listens all th
 - A fixed help line near the bottom lists the standard tunings: `Guitar E2 A2 D3 G3 B3 E4 · Bass E1 A1 D2 G2`.
 - The marker shows the offset from the nearest note, from -50 to +50 cents.
 - The hint reads TUNE UP when flat, TUNE DOWN when sharp and IN TUNE within ±3 cents.
-- In tune turns the note green and vibrates once. It vibrates again only after the note leaves the in-tune range or changes.
+- The note, its octave and the hint are colored by distance, matching the scale's quarters: green within ±3 cents, yellow from 4 to 25 cents either way, red from 26 to 50 cents either way. The words still say which way to turn, so color is never the only cue. The marker stays white. The note and octave are centered as a pair, with the same gap for every note.
+- In tune vibrates once. It vibrates again only after the note leaves the in-tune range or changes.
 - With no clear note, the screen shows "Play a string".
 - Interface text is in English; notes use letter names with the octave (E2 A2 D3).
 

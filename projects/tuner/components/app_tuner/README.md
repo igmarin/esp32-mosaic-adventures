@@ -8,8 +8,8 @@ simulator:
   instrument: any note is shown, and the octave tells the low E (E2), the high E (E4) and the
   bass E (E1) apart.
 - `tuner_screen` (plain C, no GSP): the screen's pure logic. Packs a view into one word for
-  the mailbox and unpacks it into the label texts ("A", "2", "-12 cents", "TUNE UP") and the
-  marker position. Unit-tested in `projects/tuner/tests`.
+  the mailbox and unpacks it into the label texts ("A", "2", "-12 cents", "TUNE UP"), the
+  marker position, the color and the x of the note and octave labels. Unit-tested in `projects/tuner/tests`.
 - The controller (`app_tuner.c`): GSP glue only. It sends what `tuner_screen` decided to the
   scene in `ui/main.json`.
 
@@ -17,6 +17,12 @@ The screen shows the note in large type with its octave in smaller type beside i
 A₂ or E₁ (scientific pitch notation: A4 = 440 Hz, each octave starts at C). Below are the
 cents, the -50..+50 marker, the hint and a fixed help line with the standard tunings,
 `Guitar E2 A2 D3 G3 B3 E4 · Bass E1 A1 D2 G2`.
+
+The note, octave and hint are green within ±3 cents, yellow from 4 to 25 cents and red from
+26 to 50 cents, either way; the marker stays white. The note and octave are left-aligned
+labels whose x is computed from the ink extents of DejaVu Sans Bold (tables in
+`tuner_screen.c`), so the pair is centered with an 8 px gap for every note. Changing the font
+or its sizes in `ui/main.json` means regenerating those tables.
 
 The public dependency is ESP-GSP. There is no dependency on `app_pitch`, `app_display`
 or `main`. `host/` builds the same sources with a scripted reading loop for

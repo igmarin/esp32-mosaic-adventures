@@ -118,11 +118,12 @@ static void test_b_to_c_boundary(void)
     CHECK(shows(settle(32.703f), "C", 1));
 }
 
-/** The ends of the detection range, 27 Hz (A0) to about 1230 Hz (D#6). */
+/** The ends of the detection range, 27 Hz (A0) to about 1230 Hz (D#6 about 20 cents flat). */
 static void test_range_ends(void)
 {
     CHECK(shows(settle(27.5f), "A", 0));
-    CHECK(shows(settle(1244.508f), "D#", 6));
+    tuner_view_t top = settle(1230.0f);
+    CHECK(strcmp(top.note, "D#") == 0 && top.octave == 6 && top.cents == -20 && top.hint == TUNER_HINT_UP);
 }
 
 static void test_silence(void)

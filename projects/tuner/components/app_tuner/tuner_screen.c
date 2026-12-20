@@ -14,10 +14,54 @@
 /** Marker pixels per cent: the scale is 400 px for 100 cents. */
 #define MARKER_PX_PER_CENT 4
 
+/** Screen width in px; the note and octave pair is centered on it. */
+#define SCREEN_W 480
+/** Largest offset in cents, either way, that is still in tune. */
+#define IN_TUNE_CENTS 3
+/** Largest offset in cents, either way, drawn in TUNER_SCREEN_COLOR_NEAR: the scale's first quarter. */
+#define NEAR_CENTS 25
+
+/** Horizontal ink extents of one glyph in px, from the pen position, rounded from the font's glyf table. */
+typedef struct {
+    int left;    /**< Left edge of the ink (xMin). */
+    int right;   /**< Right edge of the ink (xMax). */
+    int advance; /**< Pen advance to the next glyph. */
+} glyph_t;
+
+/** DejaVu Sans Bold at 120 px (the note label), letters 'A'..'G'. */
+static const glyph_t LETTER[7] = {
+    {1, 92, 93}, {11, 83, 92}, {6, 80, 88}, {11, 93, 100}, {11, 73, 82}, {11, 72, 82}, {6, 90, 99},
+};
+/** DejaVu Sans Bold at 120 px, '#'. */
+static const glyph_t SHARP = {8, 92, 100};
+/** DejaVu Sans Bold at 52 px (the octave label), digits '0'..'9'; all advance 36 px. */
+static const glyph_t DIGIT[10] = {
+    {3, 34, 36}, {6, 33, 36}, {4, 32, 36}, {4, 32, 36}, {2, 34, 36},
+    {4, 33, 36}, {3, 33, 36}, {4, 32, 36}, {3, 33, 36}, {3, 33, 36},
+};
+
 /** `value` limited to lo..hi. */
 static int clamp(int value, int lo, int hi)
 {
     return value < lo ? lo : value > hi ? hi : value;
+}
+
+/**
+ * Place the note and octave labels so their ink is centered on the screen with
+ * TUNER_SCREEN_OCTAVE_GAP between them.
+ *
+ * @param screen Unpacked note ('A'..'G', optional '#') and octave digit; note_x and octave_x are set.
+ */
+static void place(tuner_screen_t *screen)
+{
+    const glyph_t *letter = &LETTER[screen->note[0] - 'A'];
+    const glyph_t *digit = &DIGIT[screen->octave[0] - '0'];
+    const int note_right = screen->note[1] == '#' ? letter->advance + SHARP.right : letter->right;
+    const int note_ink = note_right - letter->left;
+    const int group = note_ink + TUNER_SCREEN_OCTAVE_GAP + (digit->right - digit->left);
+    const int ink_left = (SCREEN_W - group) / 2;
+    screen->note_x = ink_left - letter->left;
+    screen->octave_x = ink_left + note_ink + TUNER_SCREEN_OCTAVE_GAP - digit->left;
 }
 
 uint32_t tuner_screen_pack(const tuner_view_t *view)
@@ -40,6 +84,9 @@ tuner_screen_t tuner_screen_unpack(uint32_t packed)
         .octave = " ",
         .cents = " ",
         .marker_x = TUNER_SCREEN_MARKER_X_CENTER,
+        .color = TUNER_SCREEN_COLOR_IDLE,
+        .note_x = TUNER_SCREEN_NOTE_X_IDLE,
+        .octave_x = TUNER_SCREEN_OCTAVE_X_IDLE,
     };
     const char letter = (char)(packed >> PACK_LETTER_SHIFT & 0x7Fu);
     if (letter < 'A' || letter > 'G') {
@@ -48,13 +95,23 @@ tuner_screen_t tuner_screen_unpack(uint32_t packed)
     const int cents = clamp((int)(packed >> PACK_CENTS_SHIFT & 0x7Fu) - 50, -50, 50);
     screen.has_note = true;
     screen.hint = (tuner_hint_t)(packed >> PACK_HINT_SHIFT & 3u);
-    screen.in_tune = screen.hint == TUNER_HINT_IN_TUNE;
+    screen.color = tuner_screen_color(cents);
     screen.note[0] = letter;
     screen.note[1] = (packed >> PACK_SHARP_SHIFT & 1u) ? '#' : '\0';
     screen.octave[0] = (char)('0' + clamp((int)(packed >> PACK_OCTAVE_SHIFT & 0xFu), 0, 9));
     snprintf(screen.cents, sizeof screen.cents, cents == 0 ? "0 cents" : "%+d cents", cents);
     screen.marker_x = tuner_screen_marker_x(cents);
+    place(&screen);
     return screen;
+}
+
+uint32_t tuner_screen_color(int cents)
+{
+    const int distance = cents < 0 ? -cents : cents;
+    if (distance <= IN_TUNE_CENTS) {
+        return TUNER_SCREEN_COLOR_IN_TUNE;
+    }
+    return distance <= NEAR_CENTS ? TUNER_SCREEN_COLOR_NEAR : TUNER_SCREEN_COLOR_FAR;
 }
 
 int tuner_screen_marker_x(int cents)

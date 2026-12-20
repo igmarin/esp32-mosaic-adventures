@@ -4,10 +4,11 @@
  * Desktop simulator adapter: the real controller and tuner_model fed by a scripted loop
  * instead of the microphone.
  *
- * Every SCRIPT_STEP_MS the loop moves to the next state: silence, A2 flat by 12 cents, A2 in
- * tune, A2 sharp by 12 cents, the guitar's low E (E2) 4 cents sharp, its high E (E4) 2 cents
- * flat, the bass's low E (E1) 8 cents sharp, and silence again. Every state with a note has its
- * own offset, so each draws a different marker position for the screenshot scenario to wait on.
+ * Every SCRIPT_STEP_MS the loop moves to the next state: silence, A2 in tune (green), A2 flat by
+ * 12 cents (yellow), A2 sharp by 40 cents (red), F#3 flat by 5 cents (a two-character note), the
+ * bass's low E (E1) 8 cents sharp and the guitar's high E (E4) 2 cents flat. Every state with a
+ * note has its own offset, so each draws a different marker position for the screenshot
+ * scenario to wait on.
  */
 #include <math.h>
 #include <stdbool.h>
@@ -19,7 +20,7 @@
 
 /** Period of the scripted readings in ms, the device's reading rate (3072 frames at 48 kHz). */
 #define READING_MS 64
-/** Time spent in each scripted state, in ms. One loop (8 states) fits a 15 s headless run. */
+/** Time spent in each scripted state, in ms. One loop (7 states) fits a 15 s headless run. */
 #define SCRIPT_STEP_MS 1800
 
 /** One scripted state. */
@@ -30,13 +31,12 @@ typedef struct {
 
 static const script_step_t SCRIPT[] = {
     {0.0f, 0.0f},       /* Silence. */
-    {110.0f, -12.0f},   /* A2 flat. */
-    {110.0f, 0.0f},     /* A2 in tune. */
-    {110.0f, 12.0f},    /* A2 sharp. */
-    {82.4069f, 4.0f},   /* E2, guitar low E. */
-    {329.6276f, -2.0f}, /* E4, guitar high E. */
-    {41.2034f, 8.0f},   /* E1, bass low E. */
-    {0.0f, 0.0f},       /* Silence. */
+    {110.0f, 0.0f},     /* A2 in tune: green. */
+    {110.0f, -12.0f},   /* A2 flat, first quarter: yellow. */
+    {110.0f, 40.0f},    /* A2 sharp, second quarter: red. */
+    {184.9972f, -5.0f}, /* F#3, a two-character note: yellow. */
+    {41.2034f, 8.0f},   /* E1, bass low E: yellow. */
+    {329.6276f, -2.0f}, /* E4, guitar high E: green. */
 };
 
 /** Number of states in one loop of the script. */

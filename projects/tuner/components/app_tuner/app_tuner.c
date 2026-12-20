@@ -23,12 +23,6 @@
 /** Period of the timer that draws the latest view, in ms. Readings arrive every 64 ms. */
 #define APPLY_PERIOD_MS 25
 
-/* Colors as 0xRRGGBB, matching ui/main.json. */
-#define COLOR_TEXT 0xE6E9EE    /**< Note and octave when not in tune. */
-#define COLOR_IN_TUNE 0x2FD16B /**< Note, octave and hint when in tune. */
-#define COLOR_OFF 0xFFB020     /**< TUNE UP / TUNE DOWN. */
-#define COLOR_IDLE 0x6B7380    /**< "Play a string". */
-
 /** Controller state behind app_tuner_handle_t. */
 struct app_tuner {
     esp_gsp_handle_t ui;           /**< Borrowed GSP instance. */
@@ -65,10 +59,16 @@ static void draw(struct app_tuner *state, uint32_t packed)
     if (all || strcmp(next.octave, old->octave) != 0) {
         remember_error(state, gsp_tuner_octave_set_text(state->ui, next.octave));
     }
-    if (all || next.in_tune != old->in_tune) {
-        const uint32_t color = next.in_tune ? COLOR_IN_TUNE : COLOR_TEXT;
-        remember_error(state, gsp_tuner_note_set_color_rgb888(state->ui, color));
-        remember_error(state, gsp_tuner_octave_set_color_rgb888(state->ui, color));
+    if (all || next.note_x != old->note_x) {
+        remember_error(state, gsp_tuner_note_set_x(state->ui, next.note_x));
+    }
+    if (all || next.octave_x != old->octave_x) {
+        remember_error(state, gsp_tuner_octave_set_x(state->ui, next.octave_x));
+    }
+    if (all || next.color != old->color) {
+        remember_error(state, gsp_tuner_note_set_color_rgb888(state->ui, next.color));
+        remember_error(state, gsp_tuner_octave_set_color_rgb888(state->ui, next.color));
+        remember_error(state, gsp_tuner_hint_set_color_rgb888(state->ui, next.color));
     }
     if (all || strcmp(next.cents, old->cents) != 0) {
         remember_error(state, gsp_tuner_cents_set_text(state->ui, next.cents));
@@ -80,9 +80,7 @@ static void draw(struct app_tuner *state, uint32_t packed)
         remember_error(state, gsp_tuner_marker_set_visible(state->ui, next.has_note));
     }
     if (all || next.hint != old->hint) {
-        static const uint32_t COLOR[] = {COLOR_IDLE, COLOR_OFF, COLOR_OFF, COLOR_IN_TUNE};
         remember_error(state, gsp_tuner_hint_set_text(state->ui, tuner_screen_hint_text(next.hint)));
-        remember_error(state, gsp_tuner_hint_set_color_rgb888(state->ui, COLOR[next.hint]));
     }
     state->shown = next;
     state->drawn = true;
