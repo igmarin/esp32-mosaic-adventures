@@ -159,6 +159,8 @@ static void capture_task(void *arg)
         }
         block->gap = gap;
         gap = 0;
+        /* Always whole: this task is the only writer and the reader only frees space, so the
+         * space checked above is still there. */
         xStreamBufferSend(audio_stream, block, sizeof *block, 0);
         if (++sent == STACK_REPORT_READINGS * BLOCKS_PER_READING) {
             ESP_LOGI(TAG, "capture stack high-water mark: %u of %u bytes free",

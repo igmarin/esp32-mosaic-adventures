@@ -48,7 +48,8 @@ python3 mosaico.py doctor
 
 ## Checks
 
-Needs `ruff` and `clang-format` (or `xcrun clang-format` on macOS) on your machine.
+Needs `ruff` and `clang-format` 18 or later (or `xcrun clang-format` on macOS) on your
+machine; `make lint` and `make format` stop with a message when it is missing or older.
 
 ```sh
 make lint    # style and docstring checks; changes nothing

@@ -7,7 +7,7 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 
-static const char *TAG = "gsp_board";
+static const char *TAG = "app_display";
 
 static esp_err_t board_display_init(esp_display_present_target_config_t *out_target)
 {

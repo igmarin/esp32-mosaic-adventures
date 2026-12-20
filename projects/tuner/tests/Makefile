@@ -1,8 +1,8 @@
 # Unit tests for the plain C modules. Build with: make -C projects/tuner/tests
 # Each test_*.c is linked against MODULE_SRCS and run; any failure fails make.
-# Builds with clang or gcc: make -C projects/tuner/tests CC=gcc
+# Builds with clang or gcc, chosen by CC from the command line or the environment (make's default is cc):
+#   make -C projects/tuner/tests CC=gcc
 
-CC := cc
 CFLAGS := -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g
 # -Wdocumentation (Doxygen checks) exists only in clang.
 ifneq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
@@ -12,8 +12,10 @@ LDLIBS := -lm
 
 # Module sources, headers and include directories under test.
 MODULE_SRCS := ../components/app_pitch/app_pitch.c ../components/app_tuner/tuner_model.c
-MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_tuner/include/tuner_model.h
-MODULE_INCLUDES := -I../components/app_pitch/include -I../components/app_tuner/include
+MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_pitch/private_include/app_pitch_peak.h \
+	../components/app_tuner/include/tuner_model.h
+MODULE_INCLUDES := -I../components/app_pitch/include -I../components/app_pitch/private_include \
+	-I../components/app_tuner/include
 
 BUILD := build
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))

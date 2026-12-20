@@ -36,6 +36,9 @@ app_pitch_destroy(pitch);
   to `app_pitch_detect()`, also when it returned false; both are 0 before the first call.
 - Every pointer argument must be non-NULL, except that `app_pitch_destroy(NULL)` does
   nothing.
+- `private_include/app_pitch_peak.h` declares the peak interpolation only so
+  `tests/test_peak.c` can drive it with exact correlation values; it is not part of the API.
+  Its offset is always finite and within half a sample, and its height never exceeds 1.25.
 
 ## Ownership and lifecycle
 

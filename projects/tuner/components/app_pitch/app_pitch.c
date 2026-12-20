@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "app_pitch.h"
+#include "app_pitch_peak.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -147,30 +148,29 @@ static bool is_peak(const float *nsdf, int i)
     return nsdf[i] > 0.0f && nsdf[i - 1] < nsdf[i] && nsdf[i] >= nsdf[i + 1];
 }
 
-/**
- * Locate a peak between samples from lags `i - 1`, `i` and `i + 1`.
- *
- * Fits a cosine through the three samples, which is nearly exact for a pure tone and removes the
- * parabola's bias of up to 4 cents at six or seven samples per period. On the broad peaks of
- * low notes the two agree closely. The parabola is the fallback when no cosine fits.
- *
- * @param nsdf   Correlation by lag; `i` must satisfy is_peak().
- * @param i      Lag of the peak sample.
- * @param height Receives the interpolated peak height.
- * @return Offset of the true peak from `i`, in samples, about -0.5 to 0.5.
- */
-static float refine_peak(const float *nsdf, int i, float *height)
+/* Documented in app_pitch_peak.h; `i` must satisfy is_peak(). */
+float app_pitch_refine_peak(const float *nsdf, int i, float *height)
 {
     const float a = nsdf[i - 1], b = nsdf[i], c = nsdf[i + 1];
     const float k = (a + c) / (2.0f * b);
     if (k > -1.0f && k < 1.0f) {
         const float w = acosf(k);
         const float d = atanf((c - a) / (2.0f * b * sinf(w))) / w;
-        *height = b / cosf(w * d);
-        return d;
+        /* |d| <= 0.5 holds in exact arithmetic; the comparison is also false for NaN. */
+        if (fabsf(d) <= 0.5f) {
+            /* Near two samples per period (k near -1) cos(w * d) nears 0 and the fit can claim any
+             * height; a normalized correlation never exceeds 1, so cap it there. */
+            *height = fmaxf(b, fminf(b / cosf(w * d), 1.0f));
+            return d;
+        }
     }
-    /* a < b >= c, so the denominator is negative. */
-    const float d = (a - c) / (2.0f * (a - 2.0f * b + c));
+    /* a < b >= c, so the denominator is negative, unless rounding flattens a nearly flat top. */
+    const float denominator = 2.0f * (a - 2.0f * b + c);
+    if (!(denominator < 0.0f)) {
+        *height = b;
+        return 0.0f;
+    }
+    const float d = (a - c) / denominator;
     *height = b - 0.25f * (a - c) * d;
     return d;
 }
@@ -180,7 +180,7 @@ static float refine_peak(const float *nsdf, int i, float *height)
  *
  * Computes the normalized square difference function, skips its first positive lobe,
  * takes the first local peak whose interpolated height reaches PEAK_FRACTION of the highest
- * peak and refines its position with refine_peak(). When that peak lies below the lag of
+ * peak and refines its position with app_pitch_refine_peak(). When that peak lies below the lag of
  * `fmax`, the tone is too high and the result is false.
  *
  * @param nsdf    Scratch array of MAX_LAG + 1 floats.
@@ -224,7 +224,7 @@ static bool mpm(float *nsdf, const float *x, size_t n, float fmin, float fmax, f
     for (int i = start; i < tmax; i++) {
         float height = 0.0f;
         if (is_peak(nsdf, i)) {
-            refine_peak(nsdf, i, &height);
+            app_pitch_refine_peak(nsdf, i, &height);
             top = fmaxf(top, height);
         }
     }
@@ -236,7 +236,7 @@ static bool mpm(float *nsdf, const float *x, size_t n, float fmin, float fmax, f
         if (!is_peak(nsdf, i)) {
             continue;
         }
-        const float d = refine_peak(nsdf, i, &height);
+        const float d = app_pitch_refine_peak(nsdf, i, &height);
         if (height >= PEAK_FRACTION * top) {
             if (i < tmin) {
                 return false; /* The period is shorter than fmax allows. */
