@@ -25,7 +25,9 @@ Power the board off before inserting or removing a module.
 | `mosaico.py` | Command to create, simulate and install apps |
 | `.mosaico.json` | Configuration read by that command |
 | `tests/` | Python unit tests for `mosaico.py` |
-| `Makefile` | `make lint`, `make format` and `make test` |
+| `Makefile` | `make lint`, `make format`, `make test` and `make coverage` |
+| `requirements-dev.txt` | Pinned linter versions |
+| `.github/workflows/` | GitHub Actions workflows, including the CI checks |
 | `ruff.toml` | Python lint and format rules, with docstrings required |
 | `.clang-format` | C format rules |
 | `.clang-format-ignore` | Template code that the C formatter skips |
@@ -48,17 +50,36 @@ python3 mosaico.py doctor
 
 ## Checks
 
-Needs `ruff` and `clang-format` 18 or later (or `xcrun clang-format` on macOS) on your
-machine; `make lint` and `make format` stop with a message when it is missing or older.
+CI runs these same checks on every pull request and on every push to `main`
+(`.github/workflows/ci.yml`). To run them locally you need the `esp-mosaico-utils`
+submodule (the `mosaico.py` tests use it), clang with its LLVM tools, and the
+pinned linters. `make lint` and `make format` need `clang-format` 18 or later (or
+`xcrun clang-format` on macOS) and stop with a message when it is missing or older:
 
 ```sh
-make lint    # style and docstring checks; changes nothing
-make format  # rewrite files to match the style
-make test    # Python and C unit tests
+git submodule update --init submodule/esp-mosaico-utils
+python3 -m pip install -r requirements-dev.txt   # ruff and clang-format, in a venv
+```
+
+```sh
+make lint          # style and docstring checks; changes nothing
+make format        # rewrite files to match the style
+make test          # Python and C unit tests
+make test CC=gcc   # the C unit tests with gcc (CI runs both clang and gcc)
+make coverage      # C unit tests with clang coverage; fails below the minimum
 ```
 
 Python needs a docstring on every module, class and function. C needs a Doxygen
-`/** ... */` comment on every public type and function; `-Wdocumentation` rejects malformed ones in the unit tests.
+`/** ... */` comment on every public type and function; `-Wdocumentation` rejects
+malformed ones when the unit tests build with clang.
+
+`make coverage` prints the line coverage of the tuner's plain C modules
+(`app_pitch.c`, `tuner_model.c`) and fails if it is below `COVERAGE_MIN` in
+`projects/tuner/tests/Makefile`, now 98%. The minimum only goes up: when coverage
+rises, raise it; never lower it to make a change pass. On macOS the target uses
+`xcrun llvm-cov`; elsewhere it uses `clang`, `llvm-profdata` and `llvm-cov` from
+`PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV`, all from the
+same LLVM release.
 
 ## If the board does not start
 

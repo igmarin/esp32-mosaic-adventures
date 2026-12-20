@@ -1,0 +1,4 @@
+# Linters used by `make lint`, pinned so local and CI results match.
+# Install: python3 -m pip install -r requirements-dev.txt
+clang-format==21.1.8
+ruff==0.17.8

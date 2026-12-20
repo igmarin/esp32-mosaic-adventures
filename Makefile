@@ -2,6 +2,7 @@
 #   make lint    check style and docstrings, change nothing
 #   make format  rewrite files to match the style
 #   make test    run the Python and C unit tests
+#   make coverage  run the C unit tests with clang coverage; fails below the minimum
 
 CLANG_FORMAT := $(shell command -v clang-format 2>/dev/null || echo xcrun clang-format)
 # Major version, empty when clang-format is missing. .clang-format-ignore needs 18 or later.
@@ -13,7 +14,7 @@ PY_FILES := $(filter %.py,$(FILES))
 # Template components are listed in .clang-format-ignore, which clang-format applies.
 C_FILES := $(filter %.c %.h,$(FILES))
 
-.PHONY: lint format test check-clang-format
+.PHONY: lint format test coverage check-clang-format
 lint: check-clang-format
 	ruff check $(PY_FILES)
 	ruff format --check $(PY_FILES)
@@ -26,6 +27,9 @@ format: check-clang-format
 test:
 	python3 -m unittest discover -s tests
 	$(MAKE) -C projects/tuner/tests
+
+coverage:
+	$(MAKE) -C projects/tuner/tests coverage
 
 check-clang-format:
 	@major="$(CLANG_FORMAT_MAJOR)"; \
