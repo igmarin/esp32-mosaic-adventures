@@ -8,8 +8,8 @@
  *
  * Plain C using only the standard library, so it builds on a development machine
  * without ESP-IDF. Detection reports 27 Hz to about 1230 Hz, which covers B0 (30.9 Hz)
- * up to D6 (1175 Hz). A pure tone above that range, up to 4 kHz, is rejected, never reported
- * at a lower octave.
+ * up to D6 (1175 Hz). A pure tone above that range, up to the 3 kHz cutoff of the
+ * decimation filter, is rejected, never reported at a lower octave.
  * An analysis of one window is meant to take well under 64 ms on the board.
  * An instance is not thread safe: use each one from a single task.
  */

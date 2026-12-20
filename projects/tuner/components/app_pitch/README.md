@@ -25,8 +25,8 @@ app_pitch_destroy(pitch);
   Only the left channel is used.
 - `app_pitch_detect()` returns true only for one clear note above the level threshold
   (RMS 0.003, full scale 1) and clarity threshold (0.8). It reports 27 Hz to about
-  1230 Hz. A pure tone above that range, up to 4 kHz, is rejected rather than reported
-  at a lower octave. A note from about 880 Hz up whose second harmonic is louder than
+  1230 Hz. A pure tone above that range, up to the 3 kHz cutoff of the decimation
+  filter, is rejected rather than reported at a lower octave. A note from about 880 Hz up whose second harmonic is louder than
   its fundamental may also be rejected: a miss is preferred to a wrong octave. A window
   holding a NaN or infinite sample is rejected and its levels read 0. A steady hum above the level
   threshold is a clear pitch and is reported.

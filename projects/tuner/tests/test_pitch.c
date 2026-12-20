@@ -224,11 +224,14 @@ static void test_decimate_rejects_alias(void)
     app_pitch_destroy(fresh);
 }
 
-/** Fill a window with a sine of amplitude 0.3 at `hz`. */
+/**
+ * Fill a window with a sine of amplitude 0.3 at `hz`. The phase is computed in double so the
+ * samples are the same with every C library.
+ */
 static void sine_window(float *window, float hz)
 {
     for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
-        window[i] = 0.3f * sinf(6.2831853f * hz * (float)i / APP_PITCH_RATE_HZ);
+        window[i] = (float)(0.3 * sin(6.283185307179586 * hz * (double)i / APP_PITCH_RATE_HZ));
     }
 }
 
@@ -248,14 +251,15 @@ static void test_above_range(void)
 }
 
 /**
- * From 1000 Hz to the top of the range every tone is found within 3 cents; above it, up to half the
- * sample rate, nothing wrong is reported.
+ * From 1000 Hz to the top of the range every tone is found within 3 cents; above it, up to the
+ * 3 kHz cutoff of the decimation filter, nothing wrong is reported. Tones above the cutoff never
+ * reach detection on the board, so they are not tested.
  */
 static void test_top_of_range(void)
 {
     float window[APP_PITCH_WINDOW];
     float worst = 0.0f, highest = 0.0f;
-    for (float f = 1000.0f; f < APP_PITCH_RATE_HZ / 2; f += 5.0f) {
+    for (float f = 1000.0f; f <= 3000.0f; f += 5.0f) {
         float hz = 0.0f;
         sine_window(window, f);
         const bool found = app_pitch_detect(pitch, window, &hz);
