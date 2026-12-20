@@ -7,7 +7,9 @@
  * Pitch detection for guitar and bass.
  *
  * Plain C using only the standard library, so it builds on a development machine
- * without ESP-IDF. Detection covers B0 (30.9 Hz) to about 1 kHz at A4 = 440 Hz.
+ * without ESP-IDF. Detection reports 27 Hz to about 1230 Hz, which covers B0 (30.9 Hz)
+ * up to D6 (1175 Hz). A pure tone above that range, up to 4 kHz, is rejected, never reported
+ * at a lower octave.
  * An analysis of one window is meant to take well under 64 ms on the board.
  * An instance is not thread safe: use each one from a single task.
  */
@@ -46,24 +48,26 @@ void app_pitch_destroy(app_pitch_t *pitch);
  * The anti-alias filter keeps its history between calls, so a continuous
  * stream can be fed in blocks of any size (a multiple of 6 frames).
  *
- * @param pitch  Instance; its filter history is updated.
- * @param stereo Interleaved left/right samples, `2 * frames` values.
+ * @param pitch  Instance; its filter history is updated. Must not be NULL.
+ * @param stereo Interleaved left/right samples, `2 * frames` values. Must not be NULL.
  * @param frames Frames (left/right pairs) in `stereo`. Must be a multiple of 6.
  * @param out    Receives `frames / 6` samples in the range -1..1. Owned by the caller.
+ *               Must not be NULL.
  */
 void app_pitch_decimate(app_pitch_t *pitch, const int16_t *stereo, size_t frames, float *out);
 
 /**
  * Find the fundamental frequency of one window.
  *
- * @param pitch  Instance used for scratch memory.
+ * @param pitch  Instance used for scratch memory. Must not be NULL.
  * @param window APP_PITCH_WINDOW samples at APP_PITCH_RATE_HZ, nominally -1..1.
- *               Not modified.
- * @param hz     Receives the frequency in Hz, about 27 to 1150, only when the result is true.
- *               Left untouched otherwise.
+ *               Not modified. Must not be NULL.
+ * @param hz     Receives the frequency in Hz, 27 to about 1230, only when the result is true.
+ *               Left untouched otherwise. Must not be NULL.
  * @return true when the window holds one clear note that is loud enough; false for
- *         silence, noise or anything else without a clear pitch. A steady hum above the
- *         level threshold has a clear pitch and is reported as a note.
+ *         silence, noise, a tone outside the range, a window holding a NaN or infinite
+ *         sample, or anything else without a clear pitch. A steady hum above the level
+ *         threshold has a clear pitch and is reported as a note.
  */
 bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], float *hz);
 
@@ -72,11 +76,12 @@ bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], 
  *
  * Both values are 0 before the first detection. Use them to tune the thresholds.
  *
- * @param pitch   Instance given to app_pitch_detect().
- * @param rms     Receives the RMS of the last window (full scale is 1). Owned by the caller.
+ * @param pitch   Instance given to app_pitch_detect(). Must not be NULL.
+ * @param rms     Receives the RMS of the last window (full scale is 1); 0 when that window held a
+ *                NaN or infinite sample. Owned by the caller. Must not be NULL.
  * @param clarity Receives the clarity of the first-pass peak, 0 to 1, the value compared with
- *                the clarity threshold. It is 0 when no peak was computed (quiet window or no peak).
- *                Owned by the caller.
+ *                the clarity threshold. It is 0 when no peak was computed (quiet or non-finite
+ *                window, or no peak). Owned by the caller. Must not be NULL.
  */
 void app_pitch_levels(const app_pitch_t *pitch, float *rms, float *clarity);
 

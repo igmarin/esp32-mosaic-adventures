@@ -65,10 +65,29 @@ typedef struct {
 /** Bytes of one reading, as the decimator input. */
 #define READ_BYTES (BLOCKS_PER_READING * sizeof(((audio_block_t *)0)->samples))
 
-/** Audio from capture_task to audio_task. Created in app_main and kept until reboot. */
+/** Audio from capture_task to audio_task. Created by audio_start(); deleted by release_stream(). */
 static StreamBufferHandle_t audio_stream;
-/** Set by capture_task when it ends, after its last send. Read by audio_task. */
-static atomic_bool capture_ended;
+/**
+ * Set by either audio task when it ends, after its last use of audio_stream; the other task then
+ * ends too. capture_task sets it after its last send, so audio_task drains what was queued first.
+ */
+static atomic_bool pipeline_stop;
+/** Tasks that may still use audio_stream. The last one to call release_stream() deletes it. */
+static atomic_int stream_users;
+
+/**
+ * Give up one task's use of audio_stream and delete it when no task uses it any more.
+ *
+ * Call once per task in stream_users, after that task's last stream call. The other task has
+ * either released already or still holds its share, so the stream is never freed in use.
+ */
+static void release_stream(void)
+{
+    if (atomic_fetch_sub(&stream_users, 1) == 1) {
+        vStreamBufferDeleteWithCaps(audio_stream);
+        audio_stream = NULL;
+    }
+}
 
 /* The composition root retains owned handles, never controller internals. */
 static struct {
@@ -83,7 +102,8 @@ static struct {
  * a block is sent whole or not at all. When there is no room, the block is dropped and counted.
  * The count travels in the header of the next block that fits (see audio_block_t). A failed
  * read also counts as a lost block. After READ_MAX_FAILURES failed reads in a row the task ends
- * with one error. Setup failure also ends only this task, so Recovery stays reachable.
+ * with one error. Setup failure also ends only this task, so Recovery stays reachable. The task
+ * also ends when audio_task has ended (pipeline_stop), checked once per block.
  *
  * @param arg Unused.
  */
@@ -119,7 +139,7 @@ static void capture_task(void *arg)
     uint32_t gap = 0;  /* Blocks lost since the last block sent. */
     int failures = 0;  /* Failed reads in a row. */
     uint32_t sent = 0; /* Blocks sent, for the one-time stack report. */
-    while (true) {
+    while (!atomic_load(&pipeline_stop)) {
         ret = esp_codec_dev_read(mic, block->samples, sizeof block->samples);
         if (ret != ESP_CODEC_DEV_OK) {
             gap++;
@@ -151,7 +171,8 @@ stop:
         esp_codec_dev_close(mic);
     }
     heap_caps_free(block);
-    atomic_store(&capture_ended, true);
+    atomic_store(&pipeline_stop, true);
+    release_stream();
     vTaskDelete(NULL);
 }
 
@@ -166,7 +187,7 @@ static bool receive_block(audio_block_t *block)
     size_t have = 0;
     while (have < sizeof *block) {
         /* Read the flag before receiving: if it was set, everything capture sent is already queued. */
-        const bool ended = atomic_load(&capture_ended);
+        const bool ended = atomic_load(&pipeline_stop);
         have += xStreamBufferReceive(audio_stream, (uint8_t *)block + have, sizeof *block - have,
                                      pdMS_TO_TICKS(RECEIVE_TIMEOUT_MS));
         if (ended && have == 0) {
@@ -183,7 +204,8 @@ static bool receive_block(audio_block_t *block)
  * HOP_SAMPLES. A block with a non-zero gap restarts the window: its reading in progress is thrown
  * away, the first complete reading after it only refreshes the decimator filter, and nothing is
  * logged until the window again holds APP_PITCH_WINDOW real samples. No window ever mixes audio
- * from before and after a gap. Ends with one error when capture has ended.
+ * from before and after a gap. Ends with one error when capture has ended. Ending for any reason,
+ * setup failure included, sets pipeline_stop so capture_task ends as well.
  *
  * @param arg Unused.
  */
@@ -248,13 +270,16 @@ stop:
     heap_caps_free(block);
     heap_caps_free(stereo);
     heap_caps_free(window);
+    atomic_store(&pipeline_stop, true);
+    release_stream();
     vTaskDelete(NULL);
 }
 
 /**
  * Start the audio pipeline: the stream buffer, audio_task and capture_task.
  *
- * Failures are logged, never fatal. If capture_task cannot start, audio_task is told so and ends.
+ * Failures are logged, never fatal. If audio_task cannot start, the stream is deleted at once. If
+ * capture_task cannot start, audio_task is told so, ends and deletes the stream.
  */
 static void audio_start(void)
 {
@@ -264,28 +289,36 @@ static void audio_start(void)
         ESP_LOGE(TAG, "Audio stream buffer not created; the tuner cannot hear");
         return;
     }
+    /* Both shares are counted before either task exists, so neither can delete the stream early. */
+    atomic_store(&stream_users, 2);
     if (xTaskCreate(audio_task, "audio", AUDIO_STACK_BYTES, NULL, AUDIO_PRIORITY, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Audio task not started; the tuner cannot hear");
+        vStreamBufferDeleteWithCaps(audio_stream);
+        audio_stream = NULL;
         return;
     }
     if (xTaskCreate(capture_task, "capture", CAPTURE_STACK_BYTES, NULL, CAPTURE_PRIORITY, NULL) != pdPASS) {
         ESP_LOGE(TAG, "Capture task not started; the tuner cannot hear");
-        atomic_store(&capture_ended, true);
+        atomic_store(&pipeline_stop, true);
+        release_stream(); /* capture_task's share. */
     }
 }
 
 /**
  * Start the device: Recovery, audio tasks, UI bundle, display, GSP and the controller.
  *
- * Called once by ESP-IDF in task context. Returns after startup; if the bundle
- * or display fails, it returns early and Recovery stays reachable. The audio
- * tasks start before the UI so microphone measurements work without a display.
- * Other errors abort through ESP_ERROR_CHECK.
+ * Called once by ESP-IDF in task context. Returns after startup. app_main itself does not
+ * abort: a failed NVS init is logged and Recovery still starts (NVS is never erased), and
+ * a failed UI step is logged and returns early, so Recovery stays reachable. The audio tasks start before
+ * the UI so microphone measurements work without a display.
  */
 void app_main(void)
 {
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_iris_boot_probe());
-    ESP_ERROR_CHECK(nvs_flash_init());
+    const esp_err_t nvs_err = nvs_flash_init();
+    if (nvs_err != ESP_OK) {
+        ESP_LOGE(TAG, "NVS not initialized (0x%x); Recovery starts without it", nvs_err);
+    }
     /* Recovery must remain reachable even when the UI bundle cannot be loaded. */
     iris_ota_support_start();
     /* These BSP calls use unlocked flags. Both the microphone and the display need them, from two
@@ -310,10 +343,26 @@ void app_main(void)
         ESP_LOGE(TAG, "Display unavailable (0x%x); Recovery RPC remains active", display_err);
         return;
     }
-    ESP_ERROR_CHECK(iris_screen_mirror_init());
-    ESP_ERROR_CHECK(esp_gsp_esp_lcd_start(&config, &display, &application.ui));
-    ESP_ERROR_CHECK(iris_screen_mirror_attach(application.ui));
-    ESP_ERROR_CHECK(app_tuner_create(application.ui, &application.controller));
+    const esp_err_t mirror_err = iris_screen_mirror_init();
+    if (mirror_err != ESP_OK) {
+        ESP_LOGE(TAG, "Screen mirror unavailable (0x%x); Recovery RPC remains active", mirror_err);
+        return;
+    }
+    const esp_err_t start_err = esp_gsp_esp_lcd_start(&config, &display, &application.ui);
+    if (start_err != ESP_OK) {
+        ESP_LOGE(TAG, "GSP not started (0x%x); Recovery RPC remains active", start_err);
+        return;
+    }
+    const esp_err_t attach_err = iris_screen_mirror_attach(application.ui);
+    if (attach_err != ESP_OK) {
+        ESP_LOGE(TAG, "Screen mirror not attached (0x%x); Recovery RPC remains active", attach_err);
+        return;
+    }
+    const esp_gsp_err_t tuner_err = app_tuner_create(application.ui, &application.controller);
+    if (tuner_err != ESP_GSP_OK) {
+        ESP_LOGE(TAG, "Tuner screen not created (%d); Recovery RPC remains active", (int)tuner_err);
+        return;
+    }
     /* GSP retains the callback context. Device UI/controller live until reboot;
      * teardown requires quiescing GSP before app_tuner_destroy(), then closing UI. */
     ESP_LOGI(TAG, "Tuner screen ready");

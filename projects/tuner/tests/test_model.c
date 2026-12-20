@@ -240,6 +240,56 @@ static void test_gap_view(void)
     CHECK(v.string_index == 3);
 }
 
+static void test_three_misses_keep_note(void)
+{
+    tuner_model_t m;
+    tuner_model_init(&m);
+    feed(&m, TUNER_GUITAR, 110.0f, 3);
+    tuner_view_t v = miss(&m, TUNER_GUITAR, 3);
+    CHECK(v.has_note && strcmp(v.note, "A") == 0 && v.string_index == 1);
+    v = miss(&m, TUNER_GUITAR, 1);
+    CHECK(!v.has_note && v.string_index == -1 && v.hint == TUNER_HINT_NONE);
+}
+
+/** A detection with an unusable frequency (zero, negative, NaN, infinite) counts as a miss. */
+static void test_invalid_frequency_is_miss(void)
+{
+    const float bad[] = {0.0f, -110.0f, NAN, INFINITY};
+    for (size_t b = 0; b < sizeof bad / sizeof bad[0]; b++) {
+        tuner_model_t m;
+        tuner_model_init(&m);
+        CHECK(!tuner_model_update(&m, TUNER_GUITAR, true, bad[b]).has_note);
+        feed(&m, TUNER_GUITAR, 110.0f, 3);
+        tuner_view_t v = feed(&m, TUNER_GUITAR, bad[b], 3);
+        CHECK(v.has_note && strcmp(v.note, "A") == 0 && v.cents == 0);
+        CHECK(!feed(&m, TUNER_GUITAR, bad[b], 1).has_note);
+    }
+}
+
+/** Re-arm needs the offset to pass 6 cents: 6 does not, 7 does, on either side. */
+static void test_rearm_boundary(void)
+{
+    const float side[] = {1.0f, -1.0f};
+    for (int s = 0; s < 2; s++) {
+        tuner_model_t m;
+        tuner_model_init(&m);
+        CHECK(buzzes_of(&m, 110.0f, 3) == 1);
+        CHECK(feed(&m, TUNER_GUITAR, detune(110.0f, 6.0f * side[s]), 3).cents == (int)(6.0f * side[s]));
+        CHECK(buzzes_of(&m, 110.0f, 3) == 0);
+        CHECK(feed(&m, TUNER_GUITAR, detune(110.0f, 7.0f * side[s]), 3).cents == (int)(7.0f * side[s]));
+        CHECK(buzzes_of(&m, 110.0f, 3) == 1);
+    }
+}
+
+static void test_first_reading(void)
+{
+    tuner_model_t m;
+    tuner_model_init(&m);
+    tuner_view_t v = tuner_model_update(&m, TUNER_GUITAR, true, 110.0f);
+    CHECK(v.has_note && strcmp(v.note, "A") == 0 && v.hint == TUNER_HINT_IN_TUNE);
+    CHECK(!v.vibrate);
+}
+
 static void test_halfway(void)
 {
     tuner_view_t v = settle(TUNER_GUITAR, detune(110.0f, 50.0f));
@@ -270,6 +320,10 @@ int main(void)
     test_new_note_after_silence();
     test_gap_view();
     test_halfway();
+    test_three_misses_keep_note();
+    test_invalid_frequency_is_miss();
+    test_rearm_boundary();
+    test_first_reading();
     puts("test_model: all passed");
     return 0;
 }

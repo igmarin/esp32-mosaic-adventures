@@ -69,7 +69,9 @@ void tuner_model_init(tuner_model_t *model);
  * @param model      Instance from tuner_model_init(); updated.
  * @param instrument Instrument for the nearest string; may differ between calls.
  * @param detected   Whether app_pitch_detect() found a note in this window.
- * @param hz         Detected frequency in Hz, about 27 to 1155. Ignored when `detected` is false.
+ * @param hz         Detected frequency in Hz, 27 to about 1230 as app_pitch_detect() reports it.
+ *                   Ignored when `detected` is false. A zero, negative, NaN or infinite value
+ *                   counts as a missed update even when `detected` is true.
  * @return The view to draw.
  */
 tuner_view_t tuner_model_update(tuner_model_t *model, tuner_instrument_t instrument, bool detected, float hz);

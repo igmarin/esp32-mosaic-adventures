@@ -88,7 +88,8 @@ tuner_view_t tuner_model_update(tuner_model_t *model, tuner_instrument_t instrum
     int midi = 0;
     int cents = 0;
 
-    if (!detected || !(hz > 0.0f)) {
+    /* isfinite() also rejects NaN; an infinite frequency would make lround() undefined in make_view(). */
+    if (!detected || !isfinite(hz) || hz <= 0.0f) {
         if (model->misses < MISSES_TO_CLEAR) {
             model->misses++;
         }

@@ -19,8 +19,15 @@ once, because the BSP's flags are not locked and the display uses them too.
   reports lost blocks logs a warning and restarts the window, so no window mixes audio from
   before and after a gap. If capture has ended it logs one error and ends.
 
-Each task logs its stack high-water mark once, after 100 readings. A setup failure ends
-only the task concerned; Recovery stays reachable. The screen is `app_tuner`; the
+When either task ends, for a setup failure or the reasons above, it sets a shared stop
+flag and the other task ends too: `capture_task` checks it once per block. The stream
+buffer is counted as used by both tasks; each task gives up its share after its last
+stream call, and the last one deletes the buffer. If `audio_task` cannot be created the
+buffer is deleted at once; if `capture_task` cannot be created, `audio_task` is stopped
+and deletes it.
+
+Each task logs its stack high-water mark once, after 100 readings. Audio failures end
+only the audio tasks; Recovery stays reachable. The screen is `app_tuner`; the
 readings are only logged for now and do not reach it yet.
 
 Private dependencies: `app_display`, `app_pitch`, `app_tuner`, the BSP
@@ -31,6 +38,7 @@ names. Central dependency pins/overrides live in `idf_component.yml`.
 ESP-IDF invokes `app_main()` once in task context; it takes no parameters and
 returns after startup. Its private composition context retains only owned opaque
 handles; UI/controller lifetime extends until reboot.
-Bundle or display initialization failure leaves Recovery reachable;
-other unrecoverable initialization errors use ESP-IDF's error-check policy.
+No startup error aborts or reboots. A failed `nvs_flash_init()` is logged and Recovery
+still starts (NVS is never erased). A failure of the bundle, display, screen mirror, GSP
+start or `app_tuner_create()` is logged and `app_main()` returns, leaving Recovery reachable.
 Build/run the project through the workspace launcher described in the root README.

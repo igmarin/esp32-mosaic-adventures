@@ -224,6 +224,100 @@ static void test_decimate_rejects_alias(void)
     app_pitch_destroy(fresh);
 }
 
+/** Fill a window with a sine of amplitude 0.3 at `hz`. */
+static void sine_window(float *window, float hz)
+{
+    for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
+        window[i] = 0.3f * sinf(6.2831853f * hz * (float)i / APP_PITCH_RATE_HZ);
+    }
+}
+
+/** Above the range the true period is too short to measure; the detector must say so, not report a subharmonic. */
+static void test_above_range(void)
+{
+    static const float HZ[] = {1300.0f, 1500.0f, 2000.0f};
+    float window[APP_PITCH_WINDOW];
+    for (size_t k = 0; k < sizeof HZ / sizeof HZ[0]; k++) {
+        float hz = 0.0f;
+        sine_window(window, HZ[k]);
+        if (app_pitch_detect(pitch, window, &hz)) {
+            fprintf(stderr, "%.0f Hz reported as %.1f Hz\n", HZ[k], hz);
+            CHECK(0);
+        }
+    }
+}
+
+/**
+ * From 1000 Hz to the top of the range every tone is found within 3 cents; above it, up to half the
+ * sample rate, nothing wrong is reported.
+ */
+static void test_top_of_range(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float worst = 0.0f, highest = 0.0f;
+    for (float f = 1000.0f; f < APP_PITCH_RATE_HZ / 2; f += 5.0f) {
+        float hz = 0.0f;
+        sine_window(window, f);
+        const bool found = app_pitch_detect(pitch, window, &hz);
+        /* The range ends at about 1230 Hz (see app_pitch_detect()); stay clear of the exact edge. */
+        if (f <= 1225.0f && !found) {
+            fprintf(stderr, "no detection at %.0f Hz\n", f);
+            CHECK(0);
+        }
+        if (found) {
+            float err = fabsf(cents_between(hz, f));
+            if (err > 3.0f) {
+                fprintf(stderr, "%.0f Hz reported as %.1f Hz\n", f, hz);
+                CHECK(0);
+            }
+            worst = fmaxf(worst, err);
+            highest = fmaxf(highest, f);
+        }
+    }
+    printf("test_top_of_range: worst error %.2f cents (limit 3), highest found %.0f Hz\n", worst, highest);
+}
+
+static void test_below_range(void)
+{
+    float window[APP_PITCH_WINDOW];
+    for (float f = 10.0f; f < 27.0f; f += 1.0f) {
+        float hz = 0.0f;
+        sine_window(window, f);
+        CHECK(!app_pitch_detect(pitch, window, &hz));
+    }
+}
+
+static void test_nan_window(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 1.0f, clarity = 1.0f;
+    sine_window(window, 110.0f);
+    window[100] = NAN;
+    CHECK(!app_pitch_detect(pitch, window, &hz));
+    app_pitch_levels(pitch, &rms, &clarity);
+    CHECK(rms == 0.0f);
+    CHECK(clarity == 0.0f);
+}
+
+/** The filter history makes the block size irrelevant: 6-frame blocks equal one 3072-frame call exactly. */
+static void test_decimate_block_size(void)
+{
+    enum { FRAMES = 3072 };
+    static int16_t stereo[2 * FRAMES];
+    static float whole[FRAMES / 6], pieces[FRAMES / 6];
+    make_stereo_sine(stereo, FRAMES, 110.0f, 0.3f);
+    app_pitch_t *a = app_pitch_create();
+    app_pitch_t *b = app_pitch_create();
+    CHECK(a != NULL && b != NULL);
+    app_pitch_decimate(a, stereo, FRAMES, whole);
+    for (size_t at = 0; at < FRAMES; at += 6) {
+        app_pitch_decimate(b, stereo + 2 * at, 6, pieces + at / 6);
+    }
+    CHECK(memcmp(whole, pieces, sizeof whole) == 0);
+    app_pitch_destroy(a);
+    app_pitch_destroy(b);
+}
+
 static void test_destroy_null(void)
 {
     app_pitch_destroy(NULL);
@@ -247,6 +341,11 @@ int main(void)
     test_decimate();
     test_decimate_rejects_alias();
     test_destroy_null();
+    test_below_range();
+    test_nan_window();
+    test_decimate_block_size();
+    test_above_range();
+    test_top_of_range();
     app_pitch_destroy(pitch);
     puts("test_pitch: all passed");
     return 0;

@@ -10,10 +10,13 @@
 #include "bundle_gsp.h"
 
 /*
- * Threading. Every GSP setter runs on the GSP render task: in pick_instrument() (event
- * callback) and in apply_tick() (timer). Other tasks touch only two atomics:
- * app_tuner_show() writes `mailbox` and app_tuner_instrument() reads `instrument`.
- * The `shown` cache is therefore owned by the render task and needs no lock.
+ * Threading. GSP setters may be called from any task; they queue the change and the render
+ * task applies it before the next frame, in call order (esp_gsp.h, "State updates" and
+ * "Component API"). app_tuner_create() draws the first frame from the calling task, before it
+ * registers the event callback and the timer. After that, setters and the `shown` cache are
+ * used only on the render task: in pick_instrument() (event callback) and in apply_tick()
+ * (timer), so the cache needs no lock. Other tasks touch only two atomics: app_tuner_show()
+ * writes `mailbox` and app_tuner_instrument() reads `instrument`.
  */
 
 /** Period of the timer that draws the latest view, in ms. Readings arrive every 64 ms. */
@@ -64,7 +67,10 @@ static const color_setter_t BASS_STRING_COLOR[BASS_STRINGS] = {
     gsp_tuner_bass_string_3_set_color_rgb888,
 };
 
-/** What the screen currently shows. Render task only. -1 / NONE values force the next send. */
+/**
+ * What the screen currently shows. Creating task during create, then render task only.
+ * -1 / NONE values force the next send.
+ */
 typedef struct {
     int instrument; /**< tuner_instrument_t of the visible row and tab, -1 before the first draw. */
     int letter;     /**< Packed letter and sharp bit of the note text, -1 before the first draw. */
@@ -82,7 +88,7 @@ struct app_tuner {
     atomic_int instrument;         /**< tuner_instrument_t; written by the tab callback only. */
     atomic_uint_least32_t mailbox; /**< Latest packed view from app_tuner_show(), or 0. */
     atomic_int last_error;         /**< Most recent failed GSP call, or ESP_GSP_OK. */
-    shown_t shown;                 /**< Render task only. */
+    shown_t shown;                 /**< Creating task during create, then render task only. */
 };
 
 static void remember_error(struct app_tuner *state, esp_gsp_err_t err)
@@ -130,7 +136,8 @@ static void highlight(struct app_tuner *state, int index)
 }
 
 /**
- * Show the tab and string row of `instrument` and clear the highlight. Render task only.
+ * Show the tab and string row of `instrument` and clear the highlight.
+ * Creating task during create, then render task only.
  *
  * @param state      Controller.
  * @param instrument Instrument to show.
@@ -171,7 +178,8 @@ static uint32_t pack(const tuner_view_t *view)
 }
 
 /**
- * Draw a packed view, sending only the values that differ from what is shown. Render task only.
+ * Draw a packed view, sending only the values that differ from what is shown.
+ * Creating task during create, then render task only.
  *
  * @param state  Controller.
  * @param packed Word from pack().
@@ -198,7 +206,7 @@ static void draw(struct app_tuner *state, uint32_t packed)
         state->shown.in_tune = in_tune;
     }
     if (cents != state->shown.cents) {
-        char text[16] = "";
+        char text[16] = " "; /* A space for silence, as for the note label: GSP may draw "" as "?". */
         if (has_note) {
             snprintf(text, sizeof text, cents == 0 ? "0 cents" : "%+d cents", cents);
             remember_error(state, gsp_tuner_marker_set_x(state->ui, MARKER_X_MIN + (cents + 50) * MARKER_PX_PER_CENT));

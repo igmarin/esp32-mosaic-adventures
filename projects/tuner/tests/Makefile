@@ -1,12 +1,18 @@
 # Unit tests for the plain C modules. Build with: make -C projects/tuner/tests
 # Each test_*.c is linked against MODULE_SRCS and run; any failure fails make.
+# Builds with clang or gcc: make -C projects/tuner/tests CC=gcc
 
 CC := cc
-CFLAGS := -std=c11 -Wall -Wextra -Wdocumentation -Werror -fsanitize=address,undefined -g
+CFLAGS := -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g
+# -Wdocumentation (Doxygen checks) exists only in clang.
+ifneq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
+CFLAGS += -Wdocumentation
+endif
 LDLIBS := -lm
 
-# Module sources and include directories under test. Later tasks extend these.
+# Module sources, headers and include directories under test.
 MODULE_SRCS := ../components/app_pitch/app_pitch.c ../components/app_tuner/tuner_model.c
+MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_tuner/include/tuner_model.h
 MODULE_INCLUDES := -I../components/app_pitch/include -I../components/app_tuner/include
 
 BUILD := build
@@ -23,7 +29,7 @@ endif
 run-%: $(BUILD)/%
 	./$<
 
-$(BUILD)/%: %.c $(MODULE_SRCS) $(wildcard *.h) | $(BUILD)
+$(BUILD)/%: %.c $(MODULE_SRCS) $(MODULE_HEADERS) $(wildcard *.h) | $(BUILD)
 	$(CC) $(CFLAGS) -I. $(MODULE_INCLUDES) $< $(MODULE_SRCS) -o $@ $(LDLIBS)
 
 $(BUILD):

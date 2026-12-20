@@ -75,6 +75,15 @@ static void scripted_reading(esp_gsp_handle_t ui, void *ctx)
     app_tuner_show(backend.controller, &view);
 }
 
+/**
+ * Bridge entry point: create the controller and start the scripted readings.
+ *
+ * Called once by the simulator bridge on its polling thread, before polling starts.
+ *
+ * @param ui Started GSP instance; borrowed, must outlive gsp_bridge_app_deinit().
+ * @return ESP_GSP_OK; the error of app_tuner_create(); or ESP_GSP_ERR_NO_MEM when the reading
+ *         timer cannot be created, in which case the controller is destroyed again.
+ */
 esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
 {
     tuner_model_init(&backend.model);
@@ -90,6 +99,14 @@ esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
     return ESP_GSP_OK;
 }
 
+/**
+ * Bridge exit point: stop the readings, report the last GSP error and destroy the controller.
+ *
+ * Called once by the simulator bridge after polling has stopped. Prints
+ * `tuner_backend: instrument=..., last_error=...` on stderr; failures are printed, not returned.
+ *
+ * @param ui The instance given to gsp_bridge_app_init().
+ */
 void gsp_bridge_app_deinit(esp_gsp_handle_t ui)
 {
     /* The bridge calls deinit after poll exits; no callbacks can use the state. */

@@ -5,11 +5,11 @@
  * @file
  * Tuner screen controller: draws tuner_view_t values and owns the GUITAR/BASS tabs.
  *
- * The same controller runs on the device and in the desktop simulator. All GSP setters run
- * on the GSP render task: app_tuner_show() only leaves the latest view in a lock-free mailbox,
- * and a 25 ms GSP timer applies it, sending only the values that changed. That is why
- * app_tuner_show() and app_tuner_instrument() may be called from any task. Create, destroy
- * and the GSP callbacks are not concurrent with each other.
+ * The same controller runs on the device and in the desktop simulator. After create, the
+ * controller calls GSP setters only on the GSP render task: app_tuner_show() only leaves the
+ * latest view in a lock-free mailbox, and a 25 ms GSP timer applies it, sending only the values
+ * that changed. That is why app_tuner_show() and app_tuner_instrument() may be called from any
+ * task. Create, destroy and the GSP callbacks are not concurrent with each other.
  */
 
 #include "esp_gsp.h"

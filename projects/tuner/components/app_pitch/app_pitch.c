@@ -12,8 +12,13 @@
 /** Cutoff of the decimation filter, in Hz at 48 kHz. */
 #define FIR_CUTOFF_HZ 3000.0f
 
-/** Lowest and highest detectable fundamental, in Hz. */
+/** Lowest detectable fundamental, in Hz. */
 #define FREQ_MIN_HZ 27
+/**
+ * Sets the shortest accepted period, (int)(APP_PITCH_RATE_HZ / FREQ_MAX_HZ) = 7 samples. A peak at
+ * lag 7 refines to a period of at least 6.5 samples, so the highest reported frequency is about
+ * 1230 Hz; a tone above that is rejected, not reported at a multiple of its period.
+ */
 #define FREQ_MAX_HZ 1050
 /** Longest lag searched, in samples; the array holds lags 0..MAX_LAG (same as mpm() at FREQ_MIN_HZ). */
 #define MAX_LAG (APP_PITCH_RATE_HZ / FREQ_MIN_HZ + 2)
@@ -131,11 +136,52 @@ static void lowpass_x2(float *x, size_t n, float fc)
 }
 
 /**
+ * Whether lag `i` is a positive local maximum of the correlation.
+ *
+ * @param nsdf Correlation by lag; `i - 1` and `i + 1` must be valid indices.
+ * @param i    Lag to test.
+ * @return true for a peak.
+ */
+static bool is_peak(const float *nsdf, int i)
+{
+    return nsdf[i] > 0.0f && nsdf[i - 1] < nsdf[i] && nsdf[i] >= nsdf[i + 1];
+}
+
+/**
+ * Locate a peak between samples from lags `i - 1`, `i` and `i + 1`.
+ *
+ * Fits a cosine through the three samples, which is nearly exact for a pure tone and removes the
+ * parabola's bias of up to 4 cents at six or seven samples per period. On the broad peaks of
+ * low notes the two agree closely. The parabola is the fallback when no cosine fits.
+ *
+ * @param nsdf   Correlation by lag; `i` must satisfy is_peak().
+ * @param i      Lag of the peak sample.
+ * @param height Receives the interpolated peak height.
+ * @return Offset of the true peak from `i`, in samples, about -0.5 to 0.5.
+ */
+static float refine_peak(const float *nsdf, int i, float *height)
+{
+    const float a = nsdf[i - 1], b = nsdf[i], c = nsdf[i + 1];
+    const float k = (a + c) / (2.0f * b);
+    if (k > -1.0f && k < 1.0f) {
+        const float w = acosf(k);
+        const float d = atanf((c - a) / (2.0f * b * sinf(w))) / w;
+        *height = b / cosf(w * d);
+        return d;
+    }
+    /* a < b >= c, so the denominator is negative. */
+    const float d = (a - c) / (2.0f * (a - 2.0f * b + c));
+    *height = b - 0.25f * (a - c) * d;
+    return d;
+}
+
+/**
  * McLeod pitch method on one buffer.
  *
  * Computes the normalized square difference function, skips its first positive lobe,
- * takes the first local peak that reaches PEAK_FRACTION of the highest peak and
- * refines it with a parabola.
+ * takes the first local peak whose interpolated height reaches PEAK_FRACTION of the highest
+ * peak and refines its position with refine_peak(). When that peak lies below the lag of
+ * `fmax`, the tone is too high and the result is false.
  *
  * @param nsdf    Scratch array of MAX_LAG + 1 floats.
  * @param x       Samples.
@@ -149,7 +195,7 @@ static void lowpass_x2(float *x, size_t n, float fc)
 static bool mpm(float *nsdf, const float *x, size_t n, float fmin, float fmax, float *hz, float *clarity)
 {
     const int tmax = (int)(APP_PITCH_RATE_HZ / fmin) + 2;
-    int tmin = (int)(APP_PITCH_RATE_HZ / fmax);
+    const int tmin = (int)(APP_PITCH_RATE_HZ / fmax);
 
     /* m(t) = sum of x[i]^2 + x[i+t]^2 over i < n - t; it shrinks by two squares per lag. */
     float m = 0.0f;
@@ -166,29 +212,37 @@ static bool mpm(float *nsdf, const float *x, size_t n, float fmin, float fmax, f
         nsdf[t] = m > 0.0f ? 2.0f * r / m : 0.0f;
     }
 
-    int t = 1;
-    while (t < tmax && nsdf[t] > 0.0f) {
-        t++;
+    int start = 1;
+    while (start < tmax && nsdf[start] > 0.0f) {
+        start++;
     }
-    if (tmin < t) {
-        tmin = t;
-    }
+    /* The highest peak is searched from the end of the first lobe, not from tmin: a tone above fmax
+     * has its true period below tmin, and hiding it would make a multiple of the period look like
+     * the note (1300 Hz read as 650 Hz). Heights are interpolated, because with only six or seven
+     * samples per period the sample nearest a short period can sit well below the true peak. */
     float top = 0.0f;
-    for (int i = tmin; i < tmax; i++) {
-        if (nsdf[i] > 0.0f && nsdf[i - 1] < nsdf[i] && nsdf[i] >= nsdf[i + 1] && nsdf[i] > top) {
-            top = nsdf[i];
+    for (int i = start; i < tmax; i++) {
+        float height = 0.0f;
+        if (is_peak(nsdf, i)) {
+            refine_peak(nsdf, i, &height);
+            top = fmaxf(top, height);
         }
     }
     if (top <= 0.0f) {
         return false;
     }
-    for (int i = tmin; i < tmax; i++) {
-        if (nsdf[i] > 0.0f && nsdf[i - 1] < nsdf[i] && nsdf[i] >= nsdf[i + 1] && nsdf[i] >= PEAK_FRACTION * top) {
-            float a = nsdf[i - 1], b = nsdf[i], c = nsdf[i + 1];
-            /* a < b >= c, so the denominator is negative. */
-            float d = (a - c) / (2.0f * (a - 2.0f * b + c));
+    for (int i = start; i < tmax; i++) {
+        float height = 0.0f;
+        if (!is_peak(nsdf, i)) {
+            continue;
+        }
+        const float d = refine_peak(nsdf, i, &height);
+        if (height >= PEAK_FRACTION * top) {
+            if (i < tmin) {
+                return false; /* The period is shorter than fmax allows. */
+            }
             *hz = APP_PITCH_RATE_HZ / ((float)i + d);
-            *clarity = b;
+            *clarity = nsdf[i];
             return true;
         }
     }
@@ -207,8 +261,12 @@ bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], 
     for (int i = 0; i < APP_PITCH_WINDOW; i++) {
         energy += window[i] * window[i];
     }
-    pitch->rms = sqrtf(energy / APP_PITCH_WINDOW);
     pitch->clarity = 0.0f;
+    if (!isfinite(energy)) {
+        pitch->rms = 0.0f; /* A NaN or infinite sample: no level, no note. */
+        return false;
+    }
+    pitch->rms = sqrtf(energy / APP_PITCH_WINDOW);
     if (energy / APP_PITCH_WINDOW < RMS_MIN * RMS_MIN) {
         return false;
     }

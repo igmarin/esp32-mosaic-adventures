@@ -55,10 +55,10 @@ The tuner uses no Wi-Fi, accounts or stored configuration.
 When adding behavior, keep `main` as a composition root. Add cohesive `app_*`
 components only for independent responsibilities, declare public/private CMake
 dependencies explicitly, and keep the graph acyclic. Avoid cross-module globals;
-pass handles, context and value snapshots. Keep each public API comment within
-three lines, describing its purpose and key preconditions/results. Put detailed
-ownership, lifecycle, threading and timeout contracts in the component README;
-document units and ranges beside fields.
+pass handles, context and value snapshots. Document every public symbol with a
+Doxygen `/** */` comment that states its purpose, parameters, preconditions (such as
+NULL) and results. Put the component-wide ownership, lifecycle, threading and timeout
+contracts in the component README; document units and ranges beside fields.
 Third-party dependencies retain upstream names. Pins and workspace overrides live
 in `main/idf_component.yml` and the root CMake configuration. Apply local patches
 in a dedicated dependency checkout and select it with `override_path`; never edit

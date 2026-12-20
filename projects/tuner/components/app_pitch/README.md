@@ -1,0 +1,51 @@
+# app_pitch
+
+Plain C pitch detection: decimates the microphone's 48 kHz stereo to 8 kHz mono and
+finds the fundamental of a 2048-sample window (256 ms). It uses only the C standard
+library and `libm`, so it has no ESP-IDF dependency and the unit tests in
+`projects/tuner/tests` build it on a development machine. No other component depends
+on it except `main`.
+
+```c
+app_pitch_t *pitch = app_pitch_create();           /* NULL when out of memory */
+app_pitch_decimate(pitch, stereo, 3072, window + APP_PITCH_WINDOW - 512);
+float hz;
+if (app_pitch_detect(pitch, window, &hz)) {
+    /* hz is 27 to about 1230 */
+}
+float rms, clarity;
+app_pitch_levels(pitch, &rms, &clarity);            /* levels of that window */
+app_pitch_destroy(pitch);
+```
+
+## Contract
+
+- `app_pitch_decimate()` keeps the low-pass filter history between calls, so a continuous
+  stream can be fed in blocks of any multiple of 6 frames with exactly the same result.
+  Only the left channel is used.
+- `app_pitch_detect()` returns true only for one clear note above the level threshold
+  (RMS 0.003, full scale 1) and clarity threshold (0.8). It reports 27 Hz to about
+  1230 Hz. A pure tone above that range, up to 4 kHz, is rejected rather than reported
+  at a lower octave. A note from about 880 Hz up whose second harmonic is louder than
+  its fundamental may also be rejected: a miss is preferred to a wrong octave. A window
+  holding a NaN or infinite sample is rejected and its levels read 0. A steady hum above the level
+  threshold is a clear pitch and is reported.
+- Accuracy in the unit tests: within 3 cents for synthetic plucks of every string at
+  20 dB SNR, and within 3 cents for pure tones from 1000 Hz to the top of the range.
+- `app_pitch_levels()` reports the RMS and first-pass clarity of the last window given
+  to `app_pitch_detect()`, also when it returned false; both are 0 before the first call.
+- Every pointer argument must be non-NULL, except that `app_pitch_destroy(NULL)` does
+  nothing.
+
+## Ownership and lifecycle
+
+`app_pitch_create()` allocates all scratch memory (about 10 KB) once; detection never
+allocates. The caller owns the instance and releases it with `app_pitch_destroy()`.
+Input and output buffers belong to the caller and are not kept after a call returns.
+
+## Threading
+
+An instance is not thread safe. Use each instance from one task; on the device that is
+`audio_task` in `main`. Separate instances share nothing and may run in parallel.
+One analysis takes about 11 ms on the board (21 ms at most, measured December 2026),
+well under the 64 ms between readings.
