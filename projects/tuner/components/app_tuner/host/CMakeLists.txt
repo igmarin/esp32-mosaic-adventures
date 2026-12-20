@@ -21,7 +21,7 @@ endif()
 
 add_subdirectory("${ESP_GSP_COMPONENT_DIR}/tools/sim_bridge" sim_bridge)
 gsp_add_backend(tuner_backend
-    SOURCES ../app_tuner.c ../tuner_model.c platform_pc.c
+    SOURCES ../app_tuner.c ../tuner_model.c ../tuner_screen.c platform_pc.c
     INCLUDE_DIRECTORIES ../include
     SCENES ../ui/main.json)
 # tuner_model and the script use libm; macOS links it implicitly.

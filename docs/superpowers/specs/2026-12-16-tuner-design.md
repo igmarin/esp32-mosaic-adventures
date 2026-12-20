@@ -25,24 +25,25 @@ A desk tuner for guitar and bass that runs on the ESP-Mosaico. It listens all th
 ## Screen
 
 ```
-┌────────────────────────┐
-│ [ GUITAR ]     BASS    │
-│                        │
-│           A            │
-│        -12 cents       │
-│  ─────●────┃─────────  │
-│        TUNE UP         │
-│   E  [A]  D  G  B  E   │
-└────────────────────────┘
+┌─────────────────────────────────────────────┐
+│                                             │
+│                      A₂                     │
+│                  -12 cents                  │
+│           ──────●─────┃───────────          │
+│                   TUNE UP                   │
+│                                             │
+│ Guitar E2 A2 D3 G3 B3 E4 · Bass E1 A1 D2 G2 │
+└─────────────────────────────────────────────┘
 ```
 
-- Tapping GUITAR or BASS changes only the string row: E A D G B E for guitar, E A D G for bass. Detection is chromatic in both modes. Starts on GUITAR.
-- The row highlights the nearest string of the selected instrument.
+- The tuner is chromatic and has no instrument choice (issue #4 replaced the GUITAR/BASS tabs and the string row).
+- The note shows its octave in smaller type beside it, in scientific pitch notation (A4 = 440 Hz, each octave starts at C): E2 and E4 are the guitar's low and high E, E1 the bass's low E. An octave error is visible instead of hidden.
+- A fixed help line near the bottom lists the standard tunings: `Guitar E2 A2 D3 G3 B3 E4 · Bass E1 A1 D2 G2`.
 - The marker shows the offset from the nearest note, from -50 to +50 cents.
 - The hint reads TUNE UP when flat, TUNE DOWN when sharp and IN TUNE within ±3 cents.
 - In tune turns the note green and vibrates once. It vibrates again only after the note leaves the in-tune range or changes.
 - With no clear note, the screen shows "Play a string".
-- Interface text is in English; notes use letter names (E A D G).
+- Interface text is in English; notes use letter names with the octave (E2 A2 D3).
 
 ## Detection
 
@@ -74,7 +75,7 @@ The template's C sources are marked Apache-2.0; keep those notices. Some of its 
 ## Testing
 
 1. Automated tests on the Mac with simulated strings, including a weak fundamental and noise.
-2. The screen in the simulator: every state and both instruments.
+2. The screen in the simulator: every state, and the low and high E strings of guitar and bass (E1, E2, E4).
 3. On the board: every open guitar and bass string against a tuner the user already trusts.
 
 ## Left to the builder
