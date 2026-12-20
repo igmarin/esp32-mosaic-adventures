@@ -76,3 +76,29 @@ ESP-IDF environment and retry `mosaico.py iris system-update` from the workspace
 
 Architecture and API semantics require code review; formatter/static-analysis
 success alone does not establish those contracts.
+
+## Microphone check
+
+Measured on the board in December 2026, with the onboard microphone at 30 dB gain,
+about 30 cm from the instrument. Each open string was played and also tuned up
+from below while the readings were logged.
+
+| Instrument | String | Expected | Result |
+|---|---|---|---|
+| Bass | E | E1, 41.2 Hz | E1, held for several seconds, 41.3 Hz when in tune |
+| Bass | A | A1, 55.0 Hz | A1, followed the pitch while tuning |
+| Bass | D | D2, 73.4 Hz | D2, followed the pitch while tuning |
+| Bass | G | G2, 98.0 Hz | G2, followed the pitch while tuning |
+| Guitar | E | E2, 82.4 Hz | E2, at first for only about 0.5 s per pluck |
+| Guitar | A | A2, 110.0 Hz | A2, sometimes A1 (one octave low) |
+| Guitar | D | D3, 146.8 Hz | D3, sometimes D2 (one octave low) |
+| Guitar | G | G3, 196.0 Hz | G3 |
+| Guitar | B | B3, 246.9 Hz | B3 |
+| Guitar | E | E4, 329.6 Hz | E4 |
+
+- Analysis of one window takes about 11 ms, 21 ms at most (limit 64 ms).
+- No audio was lost in about two hours of logging.
+- The quiet room reads RMS 0.004 to 0.010, above the 0.003 level threshold, so the
+  clarity threshold alone rejects room noise.
+- Open issues: occasional octave errors, and a steady hum near 50 Hz in the room
+  that is reported as a note.

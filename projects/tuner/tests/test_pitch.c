@@ -113,6 +113,66 @@ static void test_quiet_hum(void)
     CHECK(!app_pitch_detect(pitch, window, &hz));
 }
 
+/** Root mean square of a window, computed on its own for comparison with app_pitch_levels(). */
+static float window_rms(const float *window)
+{
+    float sum = 0.0f;
+    for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
+        sum += window[i] * window[i];
+    }
+    return sqrtf(sum / APP_PITCH_WINDOW);
+}
+
+static void test_levels_before_detect(void)
+{
+    app_pitch_t *fresh = app_pitch_create();
+    CHECK(fresh != NULL);
+    float rms = 1.0f, clarity = 1.0f;
+    app_pitch_levels(fresh, &rms, &clarity);
+    CHECK(rms == 0.0f);
+    CHECK(clarity == 0.0f);
+    app_pitch_destroy(fresh);
+}
+
+static void test_levels_loud_pluck(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 110.0f, 150.0f, 20.0f, 31);
+    CHECK(app_pitch_detect(pitch, window, &hz));
+    app_pitch_levels(pitch, &rms, &clarity);
+    CHECK(fabsf(rms - window_rms(window)) < 1e-4f);
+    CHECK(clarity >= 0.8f && clarity <= 1.0f);
+}
+
+static void test_levels_quiet_window(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 1.0f;
+    /* Same note as above first, so a stale clarity would show. */
+    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 110.0f, 150.0f, 20.0f, 31);
+    CHECK(app_pitch_detect(pitch, window, &hz));
+    white_noise(window, APP_PITCH_WINDOW, 0.001f, 5);
+    CHECK(!app_pitch_detect(pitch, window, &hz));
+    app_pitch_levels(pitch, &rms, &clarity);
+    CHECK(fabsf(rms - window_rms(window)) < 1e-5f);
+    CHECK(rms < 0.003f);
+    CHECK(clarity == 0.0f);
+}
+
+static void test_levels_noise(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 110.0f, 150.0f, 20.0f, 31);
+    CHECK(app_pitch_detect(pitch, window, &hz));
+    white_noise(window, APP_PITCH_WINDOW, 0.05f, 1);
+    CHECK(!app_pitch_detect(pitch, window, &hz));
+    app_pitch_levels(pitch, &rms, &clarity);
+    CHECK(fabsf(rms - window_rms(window)) < 1e-4f);
+    CHECK(clarity > 0.0f && clarity < 0.8f);
+}
+
 /** Fill 48 kHz stereo with a sine on the left channel and zeros on the right. */
 static void make_stereo_sine(int16_t *stereo, size_t frames, float hz, float amplitude)
 {
@@ -180,6 +240,10 @@ int main(void)
     test_silence();
     test_noise();
     test_quiet_hum();
+    test_levels_before_detect();
+    test_levels_loud_pluck();
+    test_levels_quiet_window();
+    test_levels_noise();
     test_decimate();
     test_decimate_rejects_alias();
     test_destroy_null();

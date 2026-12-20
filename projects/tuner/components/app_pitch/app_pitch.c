@@ -41,6 +41,8 @@ struct app_pitch {
     float history[FIR_TAPS - 1];      /**< Last left-channel samples of the previous block. */
     float nsdf[MAX_LAG + 1];          /**< Normalized correlation by lag. */
     float filtered[APP_PITCH_WINDOW]; /**< Window after the second-pass low-pass. */
+    float rms;                        /**< RMS of the last window given to app_pitch_detect(). */
+    float clarity;                    /**< First-pass peak clarity of that window, 0 when none. */
 };
 
 app_pitch_t *app_pitch_create(void)
@@ -193,19 +195,30 @@ static bool mpm(float *nsdf, const float *x, size_t n, float fmin, float fmax, f
     return false;
 }
 
+void app_pitch_levels(const app_pitch_t *pitch, float *rms, float *clarity)
+{
+    *rms = pitch->rms;
+    *clarity = pitch->clarity;
+}
+
 bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], float *hz)
 {
     float energy = 0.0f;
     for (int i = 0; i < APP_PITCH_WINDOW; i++) {
         energy += window[i] * window[i];
     }
+    pitch->rms = sqrtf(energy / APP_PITCH_WINDOW);
+    pitch->clarity = 0.0f;
     if (energy / APP_PITCH_WINDOW < RMS_MIN * RMS_MIN) {
         return false;
     }
 
     float first = 0.0f, clarity = 0.0f;
-    if (!mpm(pitch->nsdf, window, APP_PITCH_WINDOW, FREQ_MIN_HZ, FREQ_MAX_HZ, &first, &clarity) ||
-        clarity < CLARITY_MIN) {
+    bool found = mpm(pitch->nsdf, window, APP_PITCH_WINDOW, FREQ_MIN_HZ, FREQ_MAX_HZ, &first, &clarity);
+    if (found) {
+        pitch->clarity = clarity;
+    }
+    if (!found || clarity < CLARITY_MIN) {
         return false;
     }
 

@@ -67,4 +67,17 @@ void app_pitch_decimate(app_pitch_t *pitch, const int16_t *stereo, size_t frames
  */
 bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], float *hz);
 
+/**
+ * Report the levels measured by the last app_pitch_detect(), also when it returned false.
+ *
+ * Both values are 0 before the first detection. Use them to tune the thresholds.
+ *
+ * @param pitch   Instance given to app_pitch_detect().
+ * @param rms     Receives the RMS of the last window (full scale is 1). Owned by the caller.
+ * @param clarity Receives the clarity of the first-pass peak, 0 to 1, the value compared with
+ *                the clarity threshold. It is 0 when no peak was computed (quiet window or no peak).
+ *                Owned by the caller.
+ */
+void app_pitch_levels(const app_pitch_t *pitch, float *rms, float *clarity);
+
 #endif
