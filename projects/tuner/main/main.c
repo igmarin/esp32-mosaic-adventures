@@ -4,8 +4,8 @@
 #include <string.h>
 
 #include "app_display.h"
-#include "app_hello.h"
 #include "app_pitch.h"
+#include "app_tuner.h"
 #include "bsp/esp_mosaico.h"
 #include "esp_heap_caps.h"
 #include "esp_iris.h"
@@ -73,7 +73,7 @@ static atomic_bool capture_ended;
 /* The composition root retains owned handles, never controller internals. */
 static struct {
     esp_gsp_handle_t ui;
-    app_hello_handle_t controller;
+    app_tuner_handle_t controller;
 } application;
 
 /**
@@ -313,8 +313,8 @@ void app_main(void)
     ESP_ERROR_CHECK(iris_screen_mirror_init());
     ESP_ERROR_CHECK(esp_gsp_esp_lcd_start(&config, &display, &application.ui));
     ESP_ERROR_CHECK(iris_screen_mirror_attach(application.ui));
-    ESP_ERROR_CHECK(app_hello_create(application.ui, &application.controller));
+    ESP_ERROR_CHECK(app_tuner_create(application.ui, &application.controller));
     /* GSP retains the callback context. Device UI/controller live until reboot;
-     * teardown requires quiescing GSP before app_hello_destroy(), then closing UI. */
-    ESP_LOGI(TAG, "GSP Hello World ready");
+     * teardown requires quiescing GSP before app_tuner_destroy(), then closing UI. */
+    ESP_LOGI(TAG, "Tuner screen ready");
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(hello_backend LANGUAGES C)
+project(tuner_backend LANGUAGES C)
 
 if(NOT ESP_GSP_COMPONENT_DIR AND DEFINED ENV{ESP_GSP_COMPONENT_DIR})
     set(ESP_GSP_COMPONENT_DIR "$ENV{ESP_GSP_COMPONENT_DIR}")
@@ -20,7 +20,12 @@ if(NOT EXISTS "${ESP_GSP_COMPONENT_DIR}/tools/sim_bridge/CMakeLists.txt")
 endif()
 
 add_subdirectory("${ESP_GSP_COMPONENT_DIR}/tools/sim_bridge" sim_bridge)
-gsp_add_backend(hello_backend
-    SOURCES ../app_hello.c platform_pc.c
+gsp_add_backend(tuner_backend
+    SOURCES ../app_tuner.c ../tuner_model.c platform_pc.c
     INCLUDE_DIRECTORIES ../include
     SCENES ../ui/main.json)
+# tuner_model and the script use libm; macOS links it implicitly.
+if(UNIX AND NOT APPLE)
+    target_link_libraries(tuner_backend PRIVATE m)
+    target_link_libraries(tuner_backend_module PRIVATE m)
+endif()

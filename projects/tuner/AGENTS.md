@@ -1,7 +1,7 @@
 # Application development
 
 Read the owning component and its README before editing. Keep `main` as the
-device composition root and `app_hello` portable between device and PC.
+device composition root and `app_tuner` portable between device and PC.
 
 The tuner uses no Wi-Fi and no accounts, and it stores no audio. Applications
 must work with the public Tools components alone: never import private Vibe Mode

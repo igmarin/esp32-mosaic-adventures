@@ -20,10 +20,10 @@ once, because the BSP's flags are not locked and the display uses them too.
   before and after a gap. If capture has ended it logs one error and ends.
 
 Each task logs its stack high-water mark once, after 100 readings. A setup failure ends
-only the task concerned; Recovery stays reachable. For now the screen is still the
-template's.
+only the task concerned; Recovery stays reachable. The screen is `app_tuner`; the
+readings are only logged for now and do not reach it yet.
 
-Private dependencies: `app_display`, `app_hello`, `app_pitch`, the BSP
+Private dependencies: `app_display`, `app_pitch`, `app_tuner`, the BSP
 (`esp-mosaico-bsp`), Iris, Recovery, bundle loading, screen mirroring, FreeRTOS,
 `esp_timer`, NVS and logging. Shared product/platform components retain their
 names. Central dependency pins/overrides live in `idf_component.yml`.
