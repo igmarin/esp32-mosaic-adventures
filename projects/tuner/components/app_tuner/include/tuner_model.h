@@ -7,17 +7,13 @@
  * Turns a stream of pitch readings into what the tuner screen shows.
  *
  * Plain C using only the standard library, so it builds on a development machine
- * without ESP-IDF. A4 = 440 Hz. Call tuner_model_update() once per analysis window.
+ * without ESP-IDF. Chromatic: any note is shown, with no instrument or string. A4 = 440 Hz,
+ * and octaves follow scientific pitch notation (each starts at C, A4 is in octave 4).
+ * Call tuner_model_update() once per analysis window.
  * An instance is not thread safe: use each one from a single task.
  */
 
 #include <stdbool.h>
-
-/** Instrument whose strings are highlighted. */
-typedef enum {
-    TUNER_GUITAR, /**< Six strings, E2 A2 D3 G3 B3 E4. */
-    TUNER_BASS,   /**< Four strings, E1 A1 D2 G2. */
-} tuner_instrument_t;
 
 /** What to tell the player about the shown note. */
 typedef enum {
@@ -33,7 +29,7 @@ typedef struct {
     char note[3];      /**< Note name without octave, "A" or "F#", NUL terminated; "" without a note. */
     int cents;         /**< Offset from the note, rounded to whole cents, -50..50; 0 without a note. */
     tuner_hint_t hint; /**< Which way to turn the peg; TUNER_HINT_NONE without a note. */
-    int string_index;  /**< Nearest string of the instrument, 0 = lowest string; -1 without a note. */
+    int octave;        /**< Octave in scientific pitch notation, 2 for E2, 4 for A4; -1 without a note. */
     bool vibrate;      /**< true in exactly one update per in-tune arrival; the caller buzzes once. */
 } tuner_view_t;
 
@@ -66,14 +62,14 @@ void tuner_model_init(tuner_model_t *model);
  * not re-arm it. Only a full median of three readings can vibrate or re-arm, so after
  * silence the first two readings never do.
  *
- * @param model      Instance from tuner_model_init(); updated.
- * @param instrument Instrument for the nearest string; may differ between calls.
- * @param detected   Whether app_pitch_detect() found a note in this window.
- * @param hz         Detected frequency in Hz, 27 to about 1230 as app_pitch_detect() reports it.
- *                   Ignored when `detected` is false. A zero, negative, NaN or infinite value
- *                   counts as a missed update even when `detected` is true.
- * @return The view to draw.
+ * @param model    Instance from tuner_model_init(); updated.
+ * @param detected Whether app_pitch_detect() found a note in this window.
+ * @param hz       Detected frequency in Hz, 27 to about 1230 as app_pitch_detect() reports it.
+ *                 Ignored when `detected` is false. A zero, negative, NaN or infinite value
+ *                 counts as a missed update even when `detected` is true.
+ * @return The view to draw. The octave is that of the rounded note, so a reading slightly
+ *         flat of C4 shows C in octave 4.
  */
-tuner_view_t tuner_model_update(tuner_model_t *model, tuner_instrument_t instrument, bool detected, float hz);
+tuner_view_t tuner_model_update(tuner_model_t *model, bool detected, float hz);
 
 #endif

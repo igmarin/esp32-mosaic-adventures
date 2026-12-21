@@ -4,11 +4,11 @@
  * Desktop simulator adapter: the real controller and tuner_model fed by a scripted loop
  * instead of the microphone.
  *
- * Every SCRIPT_STEP_MS the loop moves to the next state: silence, A flat by 12 cents, A in tune,
- * A sharp by 12 cents, the lowest string 4 cents sharp, the highest string 2 cents flat. The
- * frequencies follow the instrument selected on screen: A2, E2, E4 on guitar; A1, E1, G2 on bass
- * (a bass has no high E). The low and high strings get small offsets so every state draws a
- * different marker position.
+ * Every SCRIPT_STEP_MS the loop moves to the next state: silence, A2 in tune (green), A2 flat by
+ * 12 cents (yellow), A2 sharp by 40 cents (red), F#3 flat by 5 cents (a two-character note), the
+ * bass's low E (E1) 8 cents sharp and the guitar's high E (E4) 2 cents flat. Every state with a
+ * note has its own offset, so each draws a different marker position for the screenshot
+ * scenario to wait on.
  */
 #include <math.h>
 #include <stdbool.h>
@@ -20,27 +20,27 @@
 
 /** Period of the scripted readings in ms, the device's reading rate (3072 frames at 48 kHz). */
 #define READING_MS 64
-/** Time spent in each scripted state, in ms. */
-#define SCRIPT_STEP_MS 2000
+/** Time spent in each scripted state, in ms. One loop (7 states) fits a 15 s headless run. */
+#define SCRIPT_STEP_MS 1800
 
 /** One scripted state. */
 typedef struct {
-    int string;  /**< Which reference: -1 silence, 0 A, 1 lowest string, 2 highest string. */
+    float hz;    /**< Reference frequency in Hz; 0 for silence. */
     float cents; /**< Offset from the reference in cents. */
 } script_step_t;
 
 static const script_step_t SCRIPT[] = {
-    {-1, 0.0f}, {0, -12.0f}, {0, 0.0f}, {0, 12.0f}, {1, 4.0f}, {2, -2.0f},
+    {0.0f, 0.0f},       /* Silence. */
+    {110.0f, 0.0f},     /* A2 in tune: green. */
+    {110.0f, -12.0f},   /* A2 flat, first quarter: yellow. */
+    {110.0f, 40.0f},    /* A2 sharp, second quarter: red. */
+    {184.9972f, -5.0f}, /* F#3, a two-character note: yellow. */
+    {41.2034f, 8.0f},   /* E1, bass low E: yellow. */
+    {329.6276f, -2.0f}, /* E4, guitar high E: green. */
 };
 
 /** Number of states in one loop of the script. */
 #define SCRIPT_STEPS (sizeof SCRIPT / sizeof SCRIPT[0])
-
-/** Reference frequencies in Hz, indexed by tuner_instrument_t then script_step_t.string. */
-static const float REFERENCE_HZ[2][3] = {
-    {110.0f, 82.4069f, 329.6276f}, /* Guitar: A2, E2, E4. */
-    {55.0f, 41.2034f, 97.9989f},   /* Bass: A1, E1, G2. */
-};
 
 /* The bridge ABI has no caller context. Everything runs on the bridge's polling thread. */
 static struct {
@@ -59,19 +59,16 @@ static void scripted_reading(esp_gsp_handle_t ui, void *ctx)
     const unsigned elapsed_ms = backend.ticks++ * READING_MS;
     const unsigned step_index = elapsed_ms / SCRIPT_STEP_MS;
     const script_step_t step = SCRIPT[step_index % SCRIPT_STEPS];
-    const tuner_instrument_t instrument = app_tuner_instrument(backend.controller);
     const unsigned loops = step_index / SCRIPT_STEPS;
     if (loops > backend.loops_reported) {
         /* A timed headless run is killed without deinit, so report after every loop as well. */
         backend.loops_reported = loops;
-        fprintf(stderr, "tuner_backend: loop=%u, instrument=%s, last_error=%d\n", loops,
-                instrument == TUNER_BASS ? "bass" : "guitar", (int)app_tuner_last_error(backend.controller));
+        fprintf(stderr, "tuner_backend: loop=%u, last_error=%d\n", loops,
+                (int)app_tuner_last_error(backend.controller));
     }
-    float hz = 0.0f;
-    if (step.string >= 0) {
-        hz = REFERENCE_HZ[instrument][step.string] * powf(2.0f, step.cents / 1200.0f);
-    }
-    const tuner_view_t view = tuner_model_update(&backend.model, instrument, step.string >= 0, hz);
+    const bool playing = step.hz > 0.0f;
+    const float hz = playing ? step.hz * powf(2.0f, step.cents / 1200.0f) : 0.0f;
+    const tuner_view_t view = tuner_model_update(&backend.model, playing, hz);
     app_tuner_show(backend.controller, &view);
 }
 
@@ -103,7 +100,7 @@ esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
  * Bridge exit point: stop the readings, report the last GSP error and destroy the controller.
  *
  * Called once by the simulator bridge after polling has stopped. Prints
- * `tuner_backend: instrument=..., last_error=...` on stderr; failures are printed, not returned.
+ * `tuner_backend: last_error=...` on stderr; failures are printed, not returned.
  * If the reading timer cannot be deleted, the controller is left alive rather than destroyed
  * under a timer that might still call it.
  *
@@ -122,9 +119,7 @@ void gsp_bridge_app_deinit(esp_gsp_handle_t ui)
         backend.timer = NULL;
     }
     if (backend.controller) {
-        fprintf(stderr, "tuner_backend: instrument=%s, last_error=%d\n",
-                app_tuner_instrument(backend.controller) == TUNER_BASS ? "bass" : "guitar",
-                (int)app_tuner_last_error(backend.controller));
+        fprintf(stderr, "tuner_backend: last_error=%d\n", (int)app_tuner_last_error(backend.controller));
     }
     const esp_gsp_err_t err = app_tuner_destroy(&backend.controller);
     if (err != ESP_GSP_OK) {

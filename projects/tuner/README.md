@@ -29,8 +29,10 @@ UART0 console pins at 115200 baud. Separate build directories keep each generate
 
 Application components:
 
-- `components/app_tuner`: the tuner screen controller (`app_tuner.c`) and the plain C
-  `tuner_model` that turns a frequency into what the screen shows.
+- `components/app_tuner`: the chromatic tuner screen: the plain C `tuner_model` that turns
+  a frequency into a note, octave and cents, the plain C `tuner_screen` that turns that into
+  label texts and the marker position, and the GSP controller (`app_tuner.c`). There is no
+  instrument choice; a help line lists the standard guitar and bass tunings.
 - `components/app_pitch`: plain C decimation and pitch detection.
 - `components/app_display`: BSP-to-GSP display and optional touch policy.
 - `main`: device startup, audio tasks and dependency composition.
