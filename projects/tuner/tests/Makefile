@@ -26,6 +26,7 @@ TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 # COVERAGE_MIN is the minimum line coverage of MODULE_SRCS, in percent. It only goes
 # up: raise it when coverage rises, never lower it to make a change pass.
 COVERAGE_MIN := 98
+# Not CC: coverage needs clang even when the plain tests build with gcc.
 COV_CC ?= clang
 ifneq ($(shell command -v xcrun 2>/dev/null),)
 LLVM_PROFDATA ?= xcrun llvm-profdata
@@ -40,6 +41,7 @@ COV_BINS := $(addprefix $(COV_BUILD)/,$(TESTS))
 # llvm-cov takes the first binary as is and the others after -object.
 COV_OBJECTS := $(firstword $(COV_BINS)) $(addprefix -object ,$(wordlist 2,$(words $(COV_BINS)),$(COV_BINS)))
 COV_PROFILE := $(COV_BUILD)/tests.profdata
+COV_SUMMARY := $(COV_BUILD)/summary.json
 
 .PHONY: all clean coverage
 all:
@@ -61,14 +63,18 @@ $(BUILD) $(COV_BUILD):
 # Runs every test with coverage, prints the report for MODULE_SRCS only (test files
 # are left out) and fails if line coverage is below COVERAGE_MIN.
 coverage: $(COV_BINS)
+ifeq ($(TESTS),)
+	$(error no test_*.c files: nothing to measure)
+endif
 	rm -f $(COV_BUILD)/*.profraw
 	@for t in $(COV_BINS); do LLVM_PROFILE_FILE=$$t.profraw ./$$t || exit 1; done
 	$(LLVM_PROFDATA) merge -sparse $(COV_BUILD)/*.profraw -o $(COV_PROFILE)
 	$(LLVM_COV) report $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS)
-	@$(LLVM_COV) export -summary-only $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS) | \
-		python3 -c 'import json, sys; p = json.load(sys.stdin)["data"][0]["totals"]["lines"]["percent"]; \
-		m = float(sys.argv[1]); print(f"Line coverage {p:.2f}%, minimum {m:g}%"); \
-		sys.exit(0 if p >= m else "Line coverage is below COVERAGE_MIN")' $(COVERAGE_MIN)
+	@# Export to a file first, so a failing export stops make with its own error.
+	$(LLVM_COV) export -summary-only $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS) > $(COV_SUMMARY)
+	@python3 -c 'import json, sys; p = json.load(open(sys.argv[1]))["data"][0]["totals"]["lines"]["percent"]; \
+		m = float(sys.argv[2]); print(f"Line coverage {p:.2f}%, minimum {m:g}%"); \
+		sys.exit(0 if p >= m else "Line coverage is below COVERAGE_MIN")' $(COV_SUMMARY) $(COVERAGE_MIN)
 
 $(COV_BUILD)/%: %.c $(MODULE_SRCS) $(MODULE_HEADERS) $(wildcard *.h) | $(COV_BUILD)
 	$(COV_CC) $(COV_CFLAGS) -I. $(MODULE_INCLUDES) $< $(MODULE_SRCS) -o $@ $(LDLIBS)
