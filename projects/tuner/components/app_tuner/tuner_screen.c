@@ -16,8 +16,6 @@
 
 /** Screen width in px; the note and octave pair is centered on it. */
 #define SCREEN_W 480
-/** Largest offset in cents, either way, that is still in tune. */
-#define IN_TUNE_CENTS 3
 /** Largest offset in cents, either way, drawn in TUNER_SCREEN_COLOR_NEAR: the scale's first quarter. */
 #define NEAR_CENTS 25
 
@@ -108,7 +106,7 @@ tuner_screen_t tuner_screen_unpack(uint32_t packed)
 uint32_t tuner_screen_color(int cents)
 {
     const int distance = cents < 0 ? -cents : cents;
-    if (distance <= IN_TUNE_CENTS) {
+    if (distance <= TUNER_IN_TUNE_CENTS) {
         return TUNER_SCREEN_COLOR_IN_TUNE;
     }
     return distance <= NEAR_CENTS ? TUNER_SCREEN_COLOR_NEAR : TUNER_SCREEN_COLOR_FAR;
