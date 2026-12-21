@@ -29,6 +29,27 @@
 #define RMS_MIN 0.003f
 /** The best normalized correlation peak must reach this, or the sound is not pitched. */
 #define CLARITY_MIN 0.8f
+/**
+ * Below this first-pass frequency, in Hz, a reading must also pass LOW_RMS_MIN and LOW_CLARITY_MIN.
+ * Guitar notes start at 82 Hz, so only bass notes (E1 41 Hz, A1 55 Hz) and room noise fall below it.
+ */
+#define LOW_FREQ_HZ 70.0f
+/**
+ * RMS a reading below LOW_FREQ_HZ must reach. Measured on the board (December 2026): in silence the
+ * room gave bursts of 0.5-1.5 s read at 51-59 Hz, RMS 0.006-0.034 (median 0.012), clarity 0.81-0.92,
+ * while real bass notes below 70 Hz had RMS p10 0.023 and clarity p10 0.886. Together with
+ * LOW_CLARITY_MIN and LOW_LOUD_RMS this kept 1 of 72 junk readings and 365 of 381 bass readings (the
+ * losses were quiet decay tails). A higher RMS barely removed more junk.
+ */
+#define LOW_RMS_MIN 0.012f
+/** Clarity a reading below LOW_FREQ_HZ must reach; 0.88 on the same data kept 6 junk readings. */
+#define LOW_CLARITY_MIN 0.90f
+/**
+ * A reading below LOW_FREQ_HZ at least this loud skips LOW_CLARITY_MIN. The loudest room burst measured
+ * 0.034, so on the measured data this rejects the same junk, while a loud bass note in a noisy room
+ * (clarity about 0.85 at 10 dB SNR) is still found.
+ */
+#define LOW_LOUD_RMS 0.05f
 /** The first peak reaching this fraction of the highest peak is the period (McLeod's k). */
 #define PEAK_FRACTION 0.9f
 
@@ -280,6 +301,10 @@ bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], 
         pitch->clarity = clarity;
     }
     if (!found || clarity < CLARITY_MIN) {
+        return false;
+    }
+    /* Room noise reads as quiet, unclear tones near 50 Hz; a bass note there is louder and clearer. */
+    if (first < LOW_FREQ_HZ && (pitch->rms < LOW_RMS_MIN || (clarity < LOW_CLARITY_MIN && pitch->rms < LOW_LOUD_RMS))) {
         return false;
     }
 

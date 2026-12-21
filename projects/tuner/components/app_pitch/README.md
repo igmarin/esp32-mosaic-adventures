@@ -28,8 +28,14 @@ app_pitch_destroy(pitch);
   1230 Hz. A pure tone above that range, up to the 3 kHz cutoff of the decimation
   filter, is rejected rather than reported at a lower octave. A note from about 880 Hz up whose second harmonic is louder than
   its fundamental may also be rejected: a miss is preferred to a wrong octave. A window
-  holding a NaN or infinite sample is rejected and its levels read 0. A steady hum above the level
-  threshold is a clear pitch and is reported.
+  holding a NaN or infinite sample is rejected and its levels read 0.
+- Below 70 Hz (first-pass frequency) a reading also needs RMS 0.012 and clarity 0.90;
+  from RMS 0.05 up the clarity is not required. Guitar notes start at 82 Hz, so only bass
+  E1 and A1 are affected. Measured on the board in December 2026, the quiet room gave
+  short bursts read at 51-59 Hz (RMS 0.006-0.034, clarity 0.81-0.92); on those logs the
+  gate kept 1 of 72 junk readings and 365 of 381 real bass readings. The trade-off: quiet
+  bass decay tails below 70 Hz end a little sooner. A steady hum that passes these
+  thresholds is a clear pitch and is reported.
 - Accuracy in the unit tests: within 3 cents for synthetic plucks of every string at
   20 dB SNR, and within 3 cents for pure tones from 1000 Hz to the top of the range.
 - `app_pitch_levels()` reports the RMS and first-pass clarity of the last window given

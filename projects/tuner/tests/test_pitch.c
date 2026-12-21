@@ -105,7 +105,7 @@ static void test_quiet_hum(void)
 {
     float window[APP_PITCH_WINDOW];
     float hz = 0.0f;
-    /* Covers only the level threshold: a louder steady hum has a clear pitch and is reported as a note.
+    /* Covers only the level threshold; the low-frequency gate is covered by test_room_hum_rejected().
      * A sine of amplitude a has RMS a / sqrt(2). */
     for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
         window[i] = 0.001f * sqrtf(2.0f) * sinf(6.2831853f * 60.0f * (float)i / APP_PITCH_RATE_HZ);
@@ -121,6 +121,91 @@ static float window_rms(const float *window)
         sum += window[i] * window[i];
     }
     return sqrtf(sum / APP_PITCH_WINDOW);
+}
+
+/**
+ * Fill a window with a sine of RMS `sine_rms` at `hz` plus white noise of RMS `noise_rms`.
+ * The phase is computed in double so the samples are the same with every C library.
+ */
+static void noisy_sine(float *window, float hz, float sine_rms, float noise_rms, unsigned seed)
+{
+    white_noise(window, APP_PITCH_WINDOW, noise_rms, seed);
+    for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
+        window[i] += (float)(sine_rms * sqrt(2.0) * sin(6.283185307179586 * hz * (double)i / APP_PITCH_RATE_HZ));
+    }
+}
+
+/**
+ * Room bursts measured on the board read 51-59 Hz at RMS 0.006-0.034 with clarity 0.81-0.92. Below
+ * 70 Hz a reading needs RMS 0.012 and clarity 0.90, so a quiet, unclear low tone is not a note.
+ */
+static void test_room_hum_rejected(void)
+{
+    static const float HZ[] = {50.0f, 53.0f};
+    static const float RMS[] = {0.005f, 0.010f};
+    float window[APP_PITCH_WINDOW];
+    unsigned seed = 41;
+    for (size_t f = 0; f < 2; f++) {
+        for (size_t r = 0; r < 2; r++) {
+            float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+            /* Noise at 0.4 times the sine RMS puts the first-pass clarity near 0.85. */
+            noisy_sine(window, HZ[f], RMS[r], 0.4f * RMS[r], seed++);
+            const bool found = app_pitch_detect(pitch, window, &hz);
+            app_pitch_levels(pitch, &rms, &clarity);
+            printf("test_room_hum_rejected: %.0f Hz, RMS %.4f, clarity %.3f\n", HZ[f], rms, clarity);
+            CHECK(clarity >= 0.82f && clarity <= 0.88f);
+            CHECK(!found);
+        }
+    }
+}
+
+/** A clean low tone below the low-frequency level is not a note, however clear. */
+static void test_quiet_clean_low_tone_rejected(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+    noisy_sine(window, 53.0f, 0.008f, 0.0f, 1);
+    const bool found = app_pitch_detect(pitch, window, &hz);
+    app_pitch_levels(pitch, &rms, &clarity);
+    printf("test_quiet_clean_low_tone_rejected: RMS %.4f, clarity %.3f\n", rms, clarity);
+    CHECK(clarity >= 0.9f);
+    CHECK(!found);
+}
+
+/** A bass E1 pluck at a level measured on the board (RMS about 0.03) is still found. */
+static void test_bass_pluck_realistic_level(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 41.203f, 150.0f, 20.0f, 7);
+    const float scale = 0.03f / window_rms(window);
+    for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
+        window[i] *= scale;
+    }
+    CHECK(app_pitch_detect(pitch, window, &hz));
+    app_pitch_levels(pitch, &rms, &clarity);
+    const float err = fabsf(cents_between(hz, 41.203f));
+    printf("test_bass_pluck_realistic_level: RMS %.4f, clarity %.3f, error %.2f cents (limit 3)\n", rms, clarity, err);
+    CHECK(clarity > 0.9f);
+    CHECK(err <= 3.0f);
+}
+
+/** The low-frequency gate must not touch notes above 70 Hz: a quiet A2 is still found. */
+static void test_quiet_guitar_note_above_gate(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 110.0f, 150.0f, 20.0f, 8);
+    const float scale = 0.006f / window_rms(window);
+    for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
+        window[i] *= scale;
+    }
+    CHECK(app_pitch_detect(pitch, window, &hz));
+    app_pitch_levels(pitch, &rms, &clarity);
+    const float err = fabsf(cents_between(hz, 110.0f));
+    printf("test_quiet_guitar_note_above_gate: RMS %.4f, clarity %.3f, error %.2f cents (limit 3)\n", rms, clarity,
+           err);
+    CHECK(err <= 3.0f);
 }
 
 static void test_levels_before_detect(void)
@@ -338,6 +423,10 @@ int main(void)
     test_silence();
     test_noise();
     test_quiet_hum();
+    test_quiet_guitar_note_above_gate();
+    test_bass_pluck_realistic_level();
+    test_room_hum_rejected();
+    test_quiet_clean_low_tone_rejected();
     test_levels_before_detect();
     test_levels_loud_pluck();
     test_levels_quiet_window();

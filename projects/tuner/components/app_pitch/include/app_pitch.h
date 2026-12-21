@@ -66,8 +66,10 @@ void app_pitch_decimate(app_pitch_t *pitch, const int16_t *stereo, size_t frames
  *               Left untouched otherwise. Must not be NULL.
  * @return true when the window holds one clear note that is loud enough; false for
  *         silence, noise, a tone outside the range, a window holding a NaN or infinite
- *         sample, or anything else without a clear pitch. A steady hum above the level
- *         threshold has a clear pitch and is reported as a note.
+ *         sample, or anything else without a clear pitch. Below 70 Hz (first pass) a reading
+ *         also needs RMS 0.012 and clarity 0.90 (clarity is not required from RMS 0.05 up), so
+ *         quiet room noise near 50 Hz is not a note; quiet bass decay tails there end a little
+ *         sooner. A steady hum that passes these thresholds has a clear pitch and is reported.
  */
 bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], float *hz);
 

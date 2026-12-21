@@ -123,6 +123,10 @@ from below while the readings were logged.
 - Analysis of one window takes about 11 ms, 21 ms at most (limit 64 ms).
 - No audio was lost in about two hours of logging.
 - The quiet room reads RMS 0.004 to 0.010, above the 0.003 level threshold, so the
-  clarity threshold alone rejects room noise.
-- Open issues: occasional octave errors, and a steady hum near 50 Hz in the room
-  that is reported as a note.
+  clarity threshold rejects most room noise.
+- In silence the room also gives short bursts (0.5 to 1.5 s) read at 51 to 59 Hz,
+  RMS 0.006 to 0.034, clarity 0.81 to 0.92. They are not a steady mains hum: the
+  frequency wanders. Since #9, readings below 70 Hz need RMS 0.012 and clarity 0.90
+  (clarity not required from RMS 0.05 up), which on the logs rejected 71 of 72 such
+  readings and kept 365 of 381 bass readings; this still needs checking on the board.
+- Open issues: occasional octave errors.
