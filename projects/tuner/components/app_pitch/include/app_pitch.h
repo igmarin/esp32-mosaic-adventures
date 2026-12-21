@@ -50,7 +50,7 @@ void app_pitch_destroy(app_pitch_t *pitch);
  *
  * @param pitch  Instance; its filter history is updated. Must not be NULL.
  * @param stereo Interleaved left/right samples, `2 * frames` values. Must not be NULL.
- * @param frames Frames (left/right pairs) in `stereo`. Must be a multiple of 6.
+ * @param frames Frames (left/right pairs) in `stereo`. Must be a multiple of 6 (checked with assert).
  * @param out    Receives `frames / 6` samples in the range -1..1. Owned by the caller.
  *               Must not be NULL.
  */

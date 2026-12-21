@@ -190,9 +190,11 @@ static bool receive_block(audio_block_t *block)
     while (have < sizeof *block) {
         /* Read the flag before receiving: if it was set, everything capture sent is already queued. */
         const bool ended = atomic_load(&pipeline_stop);
-        have += xStreamBufferReceive(audio_stream, (uint8_t *)block + have, sizeof *block - have,
-                                     pdMS_TO_TICKS(RECEIVE_TIMEOUT_MS));
-        if (ended && have == 0) {
+        const size_t got = xStreamBufferReceive(audio_stream, (uint8_t *)block + have, sizeof *block - have,
+                                                pdMS_TO_TICKS(RECEIVE_TIMEOUT_MS));
+        have += got;
+        /* Nothing more after the end, even with a partial block: drop it rather than wait forever. */
+        if (ended && got == 0) {
             return false;
         }
     }

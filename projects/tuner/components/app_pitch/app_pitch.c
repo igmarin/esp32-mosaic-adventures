@@ -3,6 +3,7 @@
 #include "app_pitch.h"
 #include "app_pitch_peak.h"
 
+#include <assert.h>
 #include <math.h>
 #include <stdlib.h>
 
@@ -83,6 +84,8 @@ void app_pitch_destroy(app_pitch_t *pitch)
 
 void app_pitch_decimate(app_pitch_t *pitch, const int16_t *stereo, size_t frames, float *out)
 {
+    /* A partial group would be dropped while the history assumed it was used, shifting the phase. */
+    assert(frames % DECIMATION == 0);
     /* Left sample at index i, where negative i reaches into the previous block. */
 #define LEFT(i) ((i) < 0 ? pitch->history[FIR_TAPS - 1 + (i)] : (float)stereo[2 * (size_t)(i)] / 32768.0f)
     for (size_t j = 0; j < frames / DECIMATION; j++) {
