@@ -15,6 +15,9 @@
 
 #include <stdbool.h>
 
+/** Largest offset in cents, either way, that counts as in tune; the hint and the screen color share it. */
+#define TUNER_IN_TUNE_CENTS 3
+
 /** What to tell the player about the shown note. */
 typedef enum {
     TUNER_HINT_NONE,    /**< No note is shown. */

@@ -10,8 +10,6 @@
 #define MEDIAN_SIZE 3
 /** Consecutive missed updates after which the note is cleared. */
 #define MISSES_TO_CLEAR 4
-/** Offset in cents within which a note counts as in tune. */
-#define IN_TUNE_CENTS 3
 /** Offset in cents beyond which vibration is armed again. */
 #define REARM_CENTS 6
 
@@ -57,7 +55,7 @@ static tuner_view_t make_view(const tuner_model_t *model, int *midi, int *cents)
     tuner_view_t view = {.has_note = true, .octave = (int)floor(*midi / 12.0) - 1};
     strcpy(view.note, NOTE_NAMES[((*midi % 12) + 12) % 12]);
     view.cents = *cents;
-    if (abs(*cents) <= IN_TUNE_CENTS) {
+    if (abs(*cents) <= TUNER_IN_TUNE_CENTS) {
         view.hint = TUNER_HINT_IN_TUNE;
     } else {
         view.hint = *cents < 0 ? TUNER_HINT_UP : TUNER_HINT_DOWN;
