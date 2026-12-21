@@ -104,13 +104,21 @@ esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui)
  *
  * Called once by the simulator bridge after polling has stopped. Prints
  * `tuner_backend: instrument=..., last_error=...` on stderr; failures are printed, not returned.
+ * If the reading timer cannot be deleted, the controller is left alive rather than destroyed
+ * under a timer that might still call it.
  *
  * @param ui The instance given to gsp_bridge_app_init().
  */
 void gsp_bridge_app_deinit(esp_gsp_handle_t ui)
 {
-    /* The bridge calls deinit after poll exits; no callbacks can use the state. */
-    if (backend.timer && esp_gsp_timer_delete(ui, backend.timer) == ESP_GSP_OK) {
+    /* The bridge calls deinit after poll exits, so the timer should not fire again. If it cannot be
+     * deleted anyway, keep the controller alive: a late reading must never see a destroyed one. */
+    if (backend.timer) {
+        const esp_gsp_err_t timer_err = esp_gsp_timer_delete(ui, backend.timer);
+        if (timer_err != ESP_GSP_OK) {
+            fprintf(stderr, "tuner_backend: reading timer not deleted (%d); controller kept\n", timer_err);
+            return;
+        }
         backend.timer = NULL;
     }
     if (backend.controller) {
