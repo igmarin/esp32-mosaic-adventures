@@ -1,0 +1,45 @@
+# Secrets. sdkconfig can hold the Wi-Fi password in plain text;
+# shared settings go in sdkconfig.defaults, without secrets.
+sdkconfig
+sdkconfig.old
+sdkconfig.backup
+sdkconfig.local.defaults
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Build output and downloaded dependencies (ESP-IDF)
+build/
+build-*/
+build_*/
+managed_components/
+compile_commands.json
+*.elf
+*.map
+*.irisfw
+
+# Mosaico tools
+.codex-runs/
+/.mosaico-state/
+/.tools/
+/artifacts/
+**/assets/generated/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv*/
+
+# Editors, agents and operating system
+.DS_Store
+.idea/
+.vscode/
+.cache/
+.codegraph/
+.claude/settings.local.json
+*.log
+
+# Linters
+.ruff_cache/

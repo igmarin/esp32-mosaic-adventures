@@ -1,0 +1,82 @@
+# Tuner design
+
+Status: approved on 2026-12-16.
+
+## Intent
+
+A desk tuner for guitar and bass that runs on the ESP-Mosaico. It listens all the time, recognizes the note and shows whether to tune the string up or down. It is also the first app in this repository, so it exercises the microphone, display, touch and vibration after the board's recovery.
+
+## Goals
+
+- Work for both guitar and bass through the built-in microphone.
+- Recognize any note from B0 (30.9 Hz, the low string of a 5-string bass) up to about 1 kHz.
+- Measure within 3 cents of a reference tuner on every open string.
+
+## Non-goals for this version
+
+- Choosing alternate tunings, changing the A4 reference, playing reference tones.
+- Wi-Fi, accounts, or storing audio.
+
+## Anti-goals
+
+- Showing a confident reading when there is no clear note.
+- Showing the wrong octave on low bass strings.
+
+## Screen
+
+```
+┌────────────────────────┐
+│ [ GUITAR ]     BASS    │
+│                        │
+│           A            │
+│        -12 cents       │
+│  ─────●────┃─────────  │
+│        TUNE UP         │
+│   E  [A]  D  G  B  E   │
+└────────────────────────┘
+```
+
+- Tapping GUITAR or BASS changes only the string row: E A D G B E for guitar, E A D G for bass. Detection is chromatic in both modes. Starts on GUITAR.
+- The row highlights the nearest string of the selected instrument.
+- The marker shows the offset from the nearest note, from -50 to +50 cents.
+- The hint reads TUNE UP when flat, TUNE DOWN when sharp and IN TUNE within ±3 cents.
+- In tune turns the note green and vibrates once. It vibrates again only after the note leaves the in-tune range or changes.
+- With no clear note, the screen shows "Play a string".
+- Interface text is in English; notes use letter names (E A D G).
+
+## Detection
+
+1. Read the microphone at 48 kHz, keep one channel, low-pass and decimate to 8 kHz.
+2. Analyze a 256 ms window (2048 samples).
+3. First pass: McLeod pitch method over the full range to find the note.
+4. Second pass: low-pass the window at five times that frequency, at most 2000 Hz, and measure again within ±10 %.
+5. Convert to note and cents with A4 = 440 Hz.
+
+The second pass exists because the upper harmonics of real strings run sharp and bias a single pass. With simulated strings, whose low end was cut to imitate a small microphone, 132 of 132 notes were right with both methods. Median error was 1 to 12 cents with one pass and 0.1 to 1.6 cents with two.
+
+Samples taken while the motor vibrates are discarded, because the microphone would pick it up.
+
+## Constraints
+
+- The real microphone's low-frequency response is unknown. This is the main risk and is checked early on the board.
+- An unplugged electric instrument is quiet. The board has to be close to it or to an amplifier.
+- The battery is small (65 mAh), so the tuner is meant to be used plugged in.
+
+## Approaches
+
+| Approach | Trade-off |
+|---|---|
+| **Espressif's app template, with its ESP-GSP display library (chosen)** | Includes a Mac simulator, USB installation and screenshots. The library is less known. |
+| LVGL through the board support package | Widely known, but the simulator and installation would have to be set up separately. |
+
+The template's C sources are marked Apache-2.0; keep those notices. Some of its configuration files have no license header, so write our own where practical.
+
+## Testing
+
+1. Automated tests on the Mac with simulated strings, including a weak fundamental and noise.
+2. The screen in the simulator: every state and both instruments.
+3. On the board: every open guitar and bass string against a tuner the user already trusts.
+
+## Left to the builder
+
+Colors, fonts, exact positions, smoothing between readings, and the loudness and clarity thresholds, which are set with real recordings from the board.
