@@ -12,7 +12,7 @@ The Wake the Mac status screen. It shows:
 ## Dimming while away
 
 The panel is an AMOLED, so a black pixel emits no light. While the presence is "Away" the whole
-screen turns black, every text turns to one dim gray (`#767676`, 4.6:1 on black) and the
+screen turns black, every text turns to one dim gray (`#808080`, 5.3:1 on black) and the
 buttons keep only a faint outline. The buttons still work. The panel's brightness setting is not
 changed. "No sensor" is never dimmed: without a sensor the screen would stay dim for good.
 
@@ -57,5 +57,8 @@ if (!app_wake_paused()) {
   once a minute.
 - The screen owns the pause state. It is not stored, so a restart resumes.
 - `on_pair` runs on the GSP render task and must not block.
+- A full redraw queues over 20 GSP commands, so the app's `sdkconfig.application.defaults` sets
+  `CONFIG_ESP_GSP_QUEUE_DEPTH` to 64 (the default is 24). Changing the defaults does not change
+  an existing `build/sdkconfig`: delete it once.
 - A character that is not in a label's `font_charset` is not drawn: add it in `ui/main.json`
   when a text changes.

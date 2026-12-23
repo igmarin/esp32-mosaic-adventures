@@ -22,10 +22,11 @@ static wake_screen_t screen_for(wake_link_t link, wake_presence_t presence, bool
     return wake_screen_unpack(wake_screen_pack(&status), paused);
 }
 
-/** WCAG 2 relative luminance of a 0xRRGGBB color. */
+/** WCAG 2 relative luminance of a 0xRRGGBB color as the RGB565 panel shows it, low bits dropped. */
 static double luminance(uint32_t rgb)
 {
     double channel[3];
+    rgb &= 0xF8FCF8;
     for (int i = 0; i < 3; i++) {
         const double value = ((rgb >> (16 - 8 * i)) & 0xFF) / 255.0;
         channel[i] = value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4);
@@ -141,7 +142,7 @@ static void test_start(void)
 /** Every text, in every state, is readable on the color behind it, also on a pressed button. */
 static void test_contrast(void)
 {
-    CHECK(contrast(0x000000, 0xFFFFFF) > 20.9);
+    CHECK(contrast(0x000000, 0xFFFFFF) > 20.0);
     for (int link = 0; link < 4; link++) {
         for (int presence = 0; presence < 3; presence++) {
             for (int paused = 0; paused < 2; paused++) {

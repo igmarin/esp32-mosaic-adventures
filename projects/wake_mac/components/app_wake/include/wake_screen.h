@@ -66,7 +66,7 @@ typedef struct {
 /** Screen and button background while away: black pixels of the AMOLED panel emit no light. */
 #define WAKE_SCREEN_COLOR_AWAY_BG 0x000000
 /** Every text while away. */
-#define WAKE_SCREEN_COLOR_AWAY_TEXT 0x767676
+#define WAKE_SCREEN_COLOR_AWAY_TEXT 0x808080
 
 /** x in px of the pause button when the pair button is beside it. */
 #define WAKE_SCREEN_PAUSE_X_LEFT 40
