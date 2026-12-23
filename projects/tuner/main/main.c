@@ -90,8 +90,8 @@ static esp_timer_handle_t motor_off_timer;
 static atomic_bool motor_running;
 /**
  * The motor_mute deadline in esp_timer µs, 0 before the first buzz. capture_task drops the blocks
- * whose read ends before it. Written by audio_task and then by motor_off(), never both at once:
- * audio_task starts no buzz while motor_running is set.
+ * whose read ends before it, and every block while motor_running is set. Written by audio_task and
+ * then by motor_off(), never both at once: audio_task starts no buzz while motor_running is set.
  */
 static _Atomic int64_t mute_until_us;
 
@@ -99,8 +99,9 @@ static _Atomic int64_t mute_until_us;
  * Switch the motor off. Runs in the esp_timer task, MOTOR_MUTE_PULSE_US after buzz(); buzz() also
  * calls it from audio_task when the start fails, with no timer armed.
  *
- * A stop that fails is logged and tried again one pulse later; until it succeeds the microphone
- * stays muted and no other buzz starts.
+ * A stop that fails is logged and tried again one pulse later; while the retries run the microphone
+ * stays muted and no other buzz starts. If a retry cannot be scheduled, capture resumes and the next
+ * buzz may start, although the motor may still be running.
  *
  * @param arg Unused.
  */
@@ -108,12 +109,12 @@ static void motor_off(void *arg)
 {
     (void)arg;
     const esp_err_t err = bsp_motor_set(false);
-    /* Counted from the real stop, so a late timer cannot let motor noise through. */
+    /* The tail counts from the real stop, however late the timer runs. */
     atomic_store(&mute_until_us, motor_mute_after_off(esp_timer_get_time()));
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Motor not stopped (0x%x)", err);
         if (esp_timer_start_once(motor_off_timer, MOTOR_MUTE_PULSE_US) == ESP_OK) {
-            return; /* Still running: the next attempt comes before the deadline passes. */
+            return; /* motor_running stays set, so capture stays muted until the next attempt. */
         }
     }
     atomic_store(&motor_running, false);
@@ -170,9 +171,9 @@ static void motor_start(void)
  *
  * The stream buffer has one writer, so the free space can only grow between the check and the send:
  * a block is sent whole or not at all. When there is no room, the block is dropped and counted.
- * Blocks whose read ends before mute_until_us may hold motor noise: they are read, so the I2S
- * queue drains, and dropped, counted as muted too. The counts travel in the header of the next
- * block that is sent (see window_block_t). A failed
+ * Blocks read while motor_running is set, or whose read ends before mute_until_us, may hold motor
+ * noise: they are read, so the I2S queue drains, and dropped, counted as muted too. The counts
+ * travel in the header of the next block that is sent (see window_block_t). A failed
  * read also counts as a lost block. After READ_MAX_FAILURES failed reads in a row the task ends
  * with one error. Setup failure also ends only this task, so Recovery stays reachable. The task
  * also ends when audio_task has ended (pipeline_stop), checked once per block.
@@ -226,7 +227,9 @@ static void capture_task(void *arg)
             continue;
         }
         failures = 0;
-        if (motor_mute_drops(atomic_load(&mute_until_us), esp_timer_get_time())) {
+        /* The flag first: once it reads false, the deadline set by motor_off() is visible. It covers
+         * a stop timer that runs later than the deadline set before the pulse. */
+        if (atomic_load(&motor_running) || motor_mute_drops(atomic_load(&mute_until_us), esp_timer_get_time())) {
             gap++;
             muted++;
             continue;
