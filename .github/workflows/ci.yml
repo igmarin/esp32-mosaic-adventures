@@ -58,3 +58,47 @@ jobs:
 
       - name: Coverage
         run: make coverage
+
+  firmware:
+    name: Firmware build and simulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # v6.2-beta1 is the first published image that contains the ESP-IDF revision in README.md;
+    # it is newer than that revision. The digest keeps the image from moving.
+    container:
+      image: espressif/idf:v6.2-beta1@sha256:18a1092f3eb26f6fa9b94ffea7ccfce3f0cc4436d93790bfe9e2e7dad91e5fc9
+    # A container job skips the image's entrypoint, so each step that needs ESP-IDF sources export.sh.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The job's user does not own the checkout, which Git otherwise refuses to use.
+      - name: Fetch the submodules
+        run: |
+          git config --global --add safe.directory '*'
+          git submodule update --init
+
+      - name: Cache the managed components
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: projects/*/managed_components
+          key: managed-components-${{ hashFiles('projects/*/dependencies.lock', 'projects/*/main/idf_component.yml', 'projects/*/components/*/idf_component.yml') }}
+
+      - name: Build every app for the board
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 scripts/ci_firmware.py build
+
+      - name: Check that the build used the locked components
+        run: git diff --exit-code -- 'projects/*/dependencies.lock'
+
+      # It does not run main.c, so it does not replace the build above.
+      - name: Simulator smoke test
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 scripts/ci_firmware.py sim
