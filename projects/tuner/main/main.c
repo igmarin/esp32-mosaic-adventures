@@ -16,6 +16,7 @@
 #include "freertos/task.h"
 #include "iris_ota_support.h"
 #include "iris_screen_mirror.h"
+#include "motor_mute.h"
 #include "nvs_flash.h"
 #include "ui_bundle.h"
 #include "window_assembler.h"
@@ -83,12 +84,89 @@ static struct {
  */
 static _Atomic(app_tuner_handle_t) screen;
 
+/** Stops the motor at the end of a buzz. NULL when there are no buzzes; set before the audio tasks start. */
+static esp_timer_handle_t motor_off_timer;
+/** True from just before the motor is switched on until motor_off() has switched it off. */
+static atomic_bool motor_running;
+/**
+ * The motor_mute deadline in esp_timer µs, 0 before the first buzz. capture_task drops the blocks
+ * whose read ends before it. Written by audio_task and then by motor_off(), never both at once:
+ * audio_task starts no buzz while motor_running is set.
+ */
+static _Atomic int64_t mute_until_us;
+
+/**
+ * Switch the motor off. Runs in the esp_timer task, MOTOR_MUTE_PULSE_US after buzz().
+ *
+ * @param arg Unused.
+ */
+static void motor_off(void *arg)
+{
+    (void)arg;
+    const esp_err_t err = bsp_motor_set(false);
+    /* Counted from the real stop, so a late timer cannot let motor noise through. */
+    atomic_store(&mute_until_us, motor_mute_after_off(esp_timer_get_time()));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Motor not stopped (0x%x)", err);
+    }
+    atomic_store(&motor_running, false);
+}
+
+/**
+ * Vibrate once, without waiting: a one-shot timer switches the motor off.
+ *
+ * The microphone deadline is published before the motor starts, so no block that hears it is kept.
+ * Does nothing without a motor or while a buzz is running. A failure is logged and leaves the motor
+ * off. Call only from audio_task.
+ */
+static void buzz(void)
+{
+    if (motor_off_timer == NULL || atomic_load(&motor_running)) {
+        return;
+    }
+    atomic_store(&motor_running, true);
+    atomic_store(&mute_until_us, motor_mute_after_on(esp_timer_get_time()));
+    esp_err_t err = bsp_motor_set(true);
+    if (err == ESP_OK) {
+        err = esp_timer_start_once(motor_off_timer, MOTOR_MUTE_PULSE_US);
+    }
+    if (err != ESP_OK) {
+        (void)bsp_motor_set(false); /* Never leave it on without a timer to stop it. */
+        atomic_store(&mute_until_us, 0);
+        atomic_store(&motor_running, false);
+        ESP_LOGW(TAG, "Buzz failed (0x%x)", err);
+        return;
+    }
+    ESP_LOGI(TAG, "In tune: buzz");
+}
+
+/**
+ * Prepare the vibration motor and its stop timer.
+ *
+ * Call once, before the audio tasks start. A failure is logged and leaves the tuner without
+ * buzzes: bsp_motor_set() is then never called, since it would retry the setup on every call.
+ */
+static void motor_start(void)
+{
+    esp_err_t err = bsp_motor_init();
+    if (err == ESP_OK) {
+        const esp_timer_create_args_t timer = {.callback = motor_off, .name = "motor_off"};
+        err = esp_timer_create(&timer, &motor_off_timer);
+    }
+    if (err != ESP_OK) {
+        motor_off_timer = NULL;
+        ESP_LOGE(TAG, "Vibration unavailable (0x%x)", err);
+    }
+}
+
 /**
  * Read the microphone and push audio blocks into audio_stream. Never analyzes.
  *
  * The stream buffer has one writer, so the free space can only grow between the check and the send:
  * a block is sent whole or not at all. When there is no room, the block is dropped and counted.
- * The count travels in the header of the next block that fits (see window_block_t). A failed
+ * Blocks whose read ends before mute_until_us may hold motor noise: they are read, so the I2S
+ * queue drains, and dropped, counted as muted too. The counts travel in the header of the next
+ * block that is sent (see window_block_t). A failed
  * read also counts as a lost block. After READ_MAX_FAILURES failed reads in a row the task ends
  * with one error. Setup failure also ends only this task, so Recovery stays reachable. The task
  * also ends when audio_task has ended (pipeline_stop), checked once per block.
@@ -124,9 +202,10 @@ static void capture_task(void *arg)
         goto stop;
     }
 
-    uint32_t gap = 0;  /* Blocks lost since the last block sent. */
-    int failures = 0;  /* Failed reads in a row. */
-    uint32_t sent = 0; /* Blocks sent, for the one-time stack report. */
+    uint32_t gap = 0;   /* Blocks lost or muted since the last block sent. */
+    uint32_t muted = 0; /* The muted ones among them. */
+    int failures = 0;   /* Failed reads in a row. */
+    uint32_t sent = 0;  /* Blocks sent, for the one-time stack report. */
     while (!atomic_load(&pipeline_stop)) {
         ret = esp_codec_dev_read(mic, block->samples, sizeof block->samples);
         if (ret != ESP_CODEC_DEV_OK) {
@@ -141,12 +220,19 @@ static void capture_task(void *arg)
             continue;
         }
         failures = 0;
+        if (motor_mute_drops(atomic_load(&mute_until_us), esp_timer_get_time())) {
+            gap++;
+            muted++;
+            continue;
+        }
         if (xStreamBufferSpacesAvailable(audio_stream) < sizeof *block) {
             gap++; /* Drop the whole block; never part of one. */
             continue;
         }
         block->gap = gap;
+        block->muted = muted;
         gap = 0;
+        muted = 0;
         /* Always whole: this task is the only writer and the reader only frees space, so the
          * space checked above is still there. */
         xStreamBufferSend(audio_stream, block, sizeof *block, 0);
@@ -175,9 +261,11 @@ stop:
  * controller in `screen`; before that, and when the UI failed, the model still runs but nothing is
  * drawn. Drawing happens later on the render task, so its errors are read with
  * app_tuner_last_error(): each new one is logged once and never stops the task. With
- * CONFIG_TUNER_LOG_READINGS each reading is also logged.
+ * CONFIG_TUNER_LOG_READINGS each reading is also logged. A view with `vibrate` set calls buzz(),
+ * with or without a screen.
  *
- * A block with a non-zero gap restarts the window (see window_assembler.h); it is logged, and the
+ * A block with a non-zero gap restarts the window (see window_assembler.h); it is logged, as a
+ * warning only when some of its blocks were lost rather than muted for the motor, and the
  * model is not updated until a window is ready again. When capture has ended it clears the note
  * from the screen, logs one error and ends. Ending for any reason,
  * setup failure included, sets pipeline_stop so capture_task ends as well.
@@ -210,8 +298,11 @@ static void audio_task(void *arg)
             break;
         }
         const window_step_t step = window_assembler_commit(assembler, got);
-        if (step.gap != 0) {
-            ESP_LOGW(TAG, "Audio gap: %u block(s) lost; window restarted", (unsigned)step.gap);
+        if (step.gap > step.muted) {
+            ESP_LOGW(TAG, "Audio gap: %u block(s) lost; window restarted", (unsigned)(step.gap - step.muted));
+        }
+        if (step.muted != 0) {
+            ESP_LOGI(TAG, "Motor noise: %u block(s) left out; window restarted", (unsigned)step.muted);
         }
         if (step.window == NULL) {
             continue;
@@ -226,6 +317,9 @@ static void audio_task(void *arg)
 #endif
         /* Every reading, found or not, so silence clears the note after a few misses. */
         const tuner_view_t view = tuner_model_update(&model, found, hz);
+        if (view.vibrate) {
+            buzz();
+        }
         const app_tuner_handle_t shown_on = atomic_load(&screen);
         if (shown_on != NULL) {
             (void)app_tuner_show(shown_on, &view); /* Fails only for NULL arguments. */
@@ -295,7 +389,7 @@ static void audio_start(void)
 }
 
 /**
- * Start the device: Recovery, audio tasks, UI bundle, display, GSP and the controller.
+ * Start the device: Recovery, motor, audio tasks, UI bundle, display, GSP and the controller.
  *
  * Called once by ESP-IDF in task context. Returns after startup. app_main itself does not
  * abort: a failed NVS init is logged and Recovery still starts (NVS is never erased), and
@@ -319,6 +413,7 @@ void app_main(void)
     if (bsp_power_set_vcc_3v3(true) != ESP_OK) {
         ESP_LOGE(TAG, "VCC_3V3 rail not enabled");
     }
+    motor_start();
     audio_start();
 
     esp_gsp_config_t config;
