@@ -52,8 +52,9 @@ typedef struct {
  * task.
  *
  * The task logs one line when the motion level changes or the sensor is lost, and calls
- * `on_reading` after every read. When the module is missing or removed, it reports one reading
- * with no sensor and ends: no more readings come, and only a restart looks for the module again.
+ * `on_reading` after every read. When the module is missing, cannot be opened (any error, with
+ * no retry) or is removed, it reports one reading with no sensor and ends: no more readings
+ * come, and only a restart looks for the module again.
  *
  * @param config Copied; must not be NULL.
  * @return ESP_OK; ESP_ERR_INVALID_ARG for a NULL config or bad times; ESP_ERR_INVALID_STATE when
