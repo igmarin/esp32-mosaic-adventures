@@ -24,6 +24,9 @@ Power the board off before inserting or removing a module.
 | `projects/` | The apps, one folder each (`tuner`) |
 | `mosaico.py` | Command to create, simulate and install apps |
 | `.mosaico.json` | Configuration read by that command |
+| `AGENTS.md` | Rules for working in this repository, for people and coding agents (`CLAUDE.md` points to it) |
+| `docs/superpowers/` | Design documents (`specs/`) and implementation plans (`plans/`) |
+| `scripts/ocr-review.sh` | Optional local code review; its header lists what it needs |
 | `tests/` | Python unit tests for `mosaico.py` |
 | `Makefile` | `make lint`, `make format`, `make test` and `make coverage` |
 | `requirements-dev.txt` | Pinned linter versions |
@@ -46,7 +49,37 @@ cd esp32-mosaic-adventures
 python3 mosaico.py doctor
 ```
 
-`doctor` reports what is still missing. Building also requires ESP-IDF; instructions will come with the first app.
+`doctor` reports what is still missing.
+
+Firmware builds and the simulator also need ESP-IDF 6.2 or newer. The apps are developed with
+this exact revision:
+
+```sh
+mkdir -p ~/esp
+git clone https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+cd ~/esp/esp-idf
+git checkout 7b9cc1ac79f865983f59bb8ff3ff43eb74ff1dbe
+git submodule update --init --recursive
+./install.sh esp32s31
+```
+
+`mosaico.py` finds it through `IDF_PATH`; `idf.py` also needs its environment, once per terminal:
+
+```sh
+export IDF_PATH=~/esp/esp-idf   # for mosaico.py
+. ~/esp/esp-idf/export.sh       # for idf.py
+```
+
+Each app's README has its build, simulator and install commands. Start with the
+[tuner](projects/tuner/README.md).
+
+## Work in progress
+
+Tasks are [GitHub issues](https://github.com/igmarin/esp32-mosaic-adventures/issues), ordered on the
+[project board](https://github.com/users/igmarin/projects/16)
+(visible to its owner only). To continue in a new session, read [AGENTS.md](AGENTS.md) and the
+[status issue](https://github.com/igmarin/esp32-mosaic-adventures/issues/22). Each app has a design
+document in `docs/superpowers/specs/`.
 
 ## Checks
 
@@ -74,7 +107,7 @@ Python needs a docstring on every module, class and function. C needs a Doxygen
 malformed ones when the unit tests build with clang.
 
 `make coverage` prints the line coverage of the tuner's plain C modules
-(`app_pitch.c`, `tuner_model.c`) and fails if it is below `COVERAGE_MIN` in
+(`app_pitch.c`, `tuner_model.c`, `tuner_screen.c`) and fails if it is below `COVERAGE_MIN` in
 `projects/tuner/tests/Makefile`, now 98%. The minimum only goes up: when coverage
 rises, raise it; never lower it to make a change pass. On macOS the target uses
 `xcrun llvm-cov`; elsewhere it uses `clang`, `llvm-profdata` and `llvm-cov` from
