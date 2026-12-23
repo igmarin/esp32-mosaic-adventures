@@ -60,7 +60,7 @@ Samples taken while the motor vibrates are discarded, because the microphone wou
 
 ## Constraints
 
-- The real microphone's low-frequency response is unknown. This is the main risk and is checked early on the board.
+- The real microphone's low-frequency response was the main risk. It was checked on the board in December 2026: the bass low E (41 Hz) is detected. See "Microphone check" in the [tuner README](../../../projects/tuner/README.md).
 - An unplugged electric instrument is quiet. The board has to be close to it or to an amplifier.
 - The battery is small (65 mAh), so the tuner is meant to be used plugged in.
 
