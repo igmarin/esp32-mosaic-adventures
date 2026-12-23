@@ -1,8 +1,8 @@
 # Wake the Mac design
 
-Status: draft, waiting for the owner's approval (issue #3). No code before that.
+Status: approved on 2026-12-23 (issue #3).
 
-Approving it accepts the scope of version 1, the first tests (spikes) and the order of the
+The approval covers the scope of version 1, the first tests (spikes) and the order of the
 fallbacks. The spikes then choose how the board reaches the Mac.
 
 ## Intent
@@ -110,7 +110,7 @@ If we use it:
 2. Screen states in the simulator.
 3. On the board: ten arrivals with the display off, and one normal day and one night counting false and missed wakes.
 
-## Decisions for the owner
+## Decisions made by the owner
 
-- Is turning the display on enough for version 1, with system sleep as a measured extra? (Proposed: yes.)
-- Is it fine to leave the camera out until version 1 has data? (Proposed: yes.)
+- Turning the display on is enough for version 1; waking from system sleep is a measured extra.
+- The camera stays out until version 1 has data.
