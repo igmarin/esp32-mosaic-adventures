@@ -96,6 +96,16 @@ static struct {
 } application;
 
 /**
+ * The screen controller as seen by audio_task: NULL until app_main has created it.
+ *
+ * audio_task starts before the UI, so it may run before the controller exists or, if the UI fails,
+ * without one. app_main stores the handle once, after app_tuner_create() succeeds; audio_task loads
+ * it once per reading. The atomic makes that handoff race free, and the controller lives until
+ * reboot, so a loaded handle never dangles.
+ */
+static _Atomic(app_tuner_handle_t) screen;
+
+/**
  * Read the microphone and push audio blocks into audio_stream. Never analyzes.
  *
  * The stream buffer has one writer, so the free space can only grow between the check and the send:
@@ -202,13 +212,21 @@ static bool receive_block(audio_block_t *block)
 }
 
 /**
- * Turn blocks from audio_stream into pitch readings and log one line per reading.
+ * Turn blocks from audio_stream into pitch readings and show each one on the screen.
  *
  * Takes BLOCKS_PER_READING blocks, decimates them to 8 kHz and slides the analysis window by
- * HOP_SAMPLES. A block with a non-zero gap restarts the window: its reading in progress is thrown
+ * HOP_SAMPLES. Every reading, found or not, goes through a tuner_model_t owned by this task, and
+ * the resulting view goes to the screen with app_tuner_show() once app_main has published the
+ * controller in `screen`; before that, and when the UI failed, the model still runs but nothing is
+ * drawn. Drawing happens later on the render task, so its errors are read with
+ * app_tuner_last_error(): each new one is logged once and never stops the task. With
+ * CONFIG_TUNER_LOG_READINGS each reading is also logged.
+ *
+ * A block with a non-zero gap restarts the window: its reading in progress is thrown
  * away, the first complete reading after it only refreshes the decimator filter, and nothing is
- * logged until the window again holds APP_PITCH_WINDOW real samples. No window ever mixes audio
- * from before and after a gap. Ends with one error when capture has ended. Ending for any reason,
+ * analyzed until the window again holds APP_PITCH_WINDOW real samples. No window ever mixes audio
+ * from before and after a gap. When capture has ended it clears the note from the screen, logs one
+ * error and ends. Ending for any reason,
  * setup failure included, sets pipeline_stop so capture_task ends as well.
  *
  * @param arg Unused.
@@ -231,6 +249,9 @@ static void audio_task(void *arg)
     size_t blocks = 0; /* Blocks collected for the current reading. */
     bool skip = false; /* The next complete reading only warms up the decimator after a gap. */
     unsigned readings = 0;
+    esp_gsp_err_t logged_err = ESP_GSP_OK; /* Last drawing error logged, so each is logged once. */
+    tuner_model_t model;                   /* Owned by this task alone: the model is not thread safe. */
+    tuner_model_init(&model);
     while (receive_block(block)) {
         if (block->gap != 0) {
             ESP_LOGW(TAG, "Audio gap: %u block(s) lost; window restarted", (unsigned)block->gap);
@@ -255,17 +276,44 @@ static void audio_task(void *arg)
                 continue;
             }
         }
-        float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+        float hz = 0.0f;
+#if CONFIG_TUNER_LOG_READINGS
         const int64_t start = esp_timer_get_time();
+#endif
         const bool found = app_pitch_detect(pitch, window, &hz);
-        const int64_t elapsed_us = esp_timer_get_time() - start;
+#if CONFIG_TUNER_LOG_READINGS
+        const int64_t detected_us = esp_timer_get_time();
+#endif
+        /* Every reading, found or not, so silence clears the note after a few misses. */
+        const tuner_view_t view = tuner_model_update(&model, found, hz);
+        const app_tuner_handle_t shown_on = atomic_load(&screen);
+        if (shown_on != NULL) {
+            (void)app_tuner_show(shown_on, &view); /* Fails only for NULL arguments. */
+            const esp_gsp_err_t draw_err = app_tuner_last_error(shown_on);
+            if (draw_err != logged_err) {
+                ESP_LOGE(TAG, "Screen update failed (%d)", (int)draw_err);
+                logged_err = draw_err;
+            }
+        }
+#if CONFIG_TUNER_LOG_READINGS
+        const int64_t shown_us = esp_timer_get_time();
+        float rms = 0.0f, clarity = 0.0f;
         app_pitch_levels(pitch, &rms, &clarity);
-        ESP_LOGI(TAG, "rms=%.5f clarity=%.3f hz=%.2f ms=%.1f", rms, clarity, found ? hz : 0.0f,
-                 (double)elapsed_us / 1000.0);
+        ESP_LOGI(TAG, "rms=%.5f clarity=%.3f hz=%.2f note=%s%d cents=%d ms=%.1f total_ms=%.1f", rms, clarity,
+                 found ? hz : 0.0f, view.has_note ? view.note : "-", view.octave, view.cents,
+                 (double)(detected_us - start) / 1000.0, (double)(shown_us - start) / 1000.0);
+#endif
         if (++readings == STACK_REPORT_READINGS) {
             ESP_LOGI(TAG, "audio stack high-water mark: %u of %u bytes free",
                      (unsigned)uxTaskGetStackHighWaterMark(NULL), AUDIO_STACK_BYTES);
         }
+    }
+    /* Nothing updates the screen from here on, so do not leave the last note on it. */
+    const app_tuner_handle_t last_screen = atomic_load(&screen);
+    if (last_screen != NULL) {
+        tuner_model_init(&model);
+        const tuner_view_t silence = tuner_model_update(&model, false, 0.0f);
+        (void)app_tuner_show(last_screen, &silence);
     }
     ESP_LOGE(TAG, "Audio stopped: the microphone capture has ended");
 
@@ -369,5 +417,7 @@ void app_main(void)
     }
     /* GSP retains the callback context. Device UI/controller live until reboot;
      * teardown requires quiescing GSP before app_tuner_destroy(), then closing UI. */
+    /* From the next reading on, audio_task sends its views to the screen. */
+    atomic_store(&screen, application.controller);
     ESP_LOGI(TAG, "Tuner screen ready");
 }

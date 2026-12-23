@@ -71,7 +71,7 @@ destroy keeps the handle so the call can be retried.
   the timer. After that the controller calls setters only on the render task, from the
   timer, and its cache of what is on screen is used only there.
 - `app_tuner_show()` touches only an atomic, so any task may call it (not an ISR). On the
-  device that will be `audio_task`; the readings do not reach the screen yet.
+  device that is `audio_task`, once per reading.
 - Create, destroy and the GSP timer callback must not run concurrently with each other,
   and destroy must not run concurrently with show.
 - A `tuner_model_t` is not thread safe; update it from one task. `tuner_screen` functions

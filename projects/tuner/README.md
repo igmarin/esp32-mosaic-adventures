@@ -120,7 +120,8 @@ from below while the readings were logged.
 | Guitar | B | B3, 246.9 Hz | B3 |
 | Guitar | E | E4, 329.6 Hz | E4 |
 
-- Analysis of one window takes about 11 ms, 21 ms at most (limit 64 ms).
+- Analysis of one window takes about 11 ms, 21 ms at most (limit 64 ms). With the screen
+  update included (#6), the longest reading while bass strings sounded took 19.0 ms.
 - No audio was lost in about two hours of logging.
 - The quiet room reads RMS 0.004 to 0.010, above the 0.003 level threshold, so the
   clarity threshold rejects most room noise.
@@ -128,5 +129,11 @@ from below while the readings were logged.
   RMS 0.006 to 0.034, clarity 0.81 to 0.92. They are not a steady mains hum: the
   frequency wanders. Since #9, readings below 70 Hz need RMS 0.012 and clarity 0.90
   (clarity not required from RMS 0.05 up), which on the logs rejected 71 of 72 such
-  readings and kept 365 of 381 bass readings; this still needs checking on the board.
+  readings and kept 365 of 381 bass readings. On the board, 15 minutes without playing
+  gave no reading below 70 Hz.
+- With the readings on the screen (#6), the open bass strings E1, A1, D2 and G2 show the
+  right note and octave. They were played quietly (RMS 0.012 to 0.023) and each note
+  stayed for only about 0.3 to 0.5 s. On E1 and A1 the rule for low notes rejects much of
+  the decay: it kept 9 of 28 readings with clarity 0.80 or more (#10).
+- The guitar strings have not been logged with the readings on the screen yet.
 - Open issues: occasional octave errors.
