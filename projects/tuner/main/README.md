@@ -43,7 +43,8 @@ screen holds the note until then.
 
 `app_main` sets up the motor and the timer before the audio tasks. If either fails it logs
 `Vibration unavailable` and the tuner works without buzzing; a buzz that cannot start logs
-`Buzz failed` and leaves the motor off.
+`Buzz failed` and leaves the motor off. A stop that fails logs `Motor not stopped` and is
+retried every 80 ms, with the microphone muted until it succeeds.
 
 The controller reaches `audio_task` through one atomic pointer. `audio_task` starts first
 and loads it once per reading; until `app_main` stores it after `app_tuner_create()`
