@@ -45,7 +45,7 @@ and runs the rules above. The warm-up starts at the first good read.
 | Module missing when the task starts, or not opened | One "no sensor" reading, then the task ends |
 | Module removed | "No sensor", then the task closes the module and ends |
 | A read fails | The last reading again, without the arrival |
-| Reads fail for `PRESENCE_SENSOR_GAP_MS` (1 s) | "No sensor"; the next good read starts the rules again |
+| Reads fail for `PRESENCE_SENSOR_GAP_MS` (1 s) | "No sensor"; reads slow to one a second, because the driver logs each failure; the next good read starts the rules again |
 
 A reading with no sensor never has motion or an arrival. After the task ends, no more readings
 come: a module put back is found only by a restart. Power the board off before inserting the
@@ -79,7 +79,7 @@ display is up. A screen that fails to start therefore also leaves the sensor unr
 
 | Task | Stack | Priority | Owner |
 |---|---|---|---|
-| `presence` | 4096 bytes | 4 | this component |
+| `presence` | 4096 bytes | 3 | this component |
 | `module_scan`, `module_event` | 4096 bytes each | 5 | the BSP's module manager, started by the open |
 
 - The `presence` task alone holds the module handle and the rules; nothing else calls the module.

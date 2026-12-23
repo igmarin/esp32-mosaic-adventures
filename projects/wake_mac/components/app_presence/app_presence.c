@@ -16,10 +16,12 @@ static const char *TAG = "app_presence";
 
 /** Task stack in bytes. */
 #define STACK_BYTES 4096
-/** Below the UI and USB work: a late read costs nothing, the signal lasts far longer than a poll. */
-#define PRIORITY 4
+/** Below the UI render and USB tasks: a late read costs nothing, the signal lasts far longer than a poll. */
+#define PRIORITY 3
 /** Reads after which the task logs its stack high-water mark once. */
 #define STACK_REPORT_READS 100
+/** Least time between reads with no sensor, in ms: the driver logs every read that fails. */
+#define RETRY_MS 1000
 
 /** Written by app_presence_start() before the task exists, then only read by the task. */
 static app_presence_config_t settings;
@@ -84,7 +86,8 @@ static void presence_task(void *arg)
             ESP_LOGI(TAG, "stack high-water mark: %u of %u bytes free", (unsigned)uxTaskGetStackHighWaterMark(NULL),
                      STACK_BYTES);
         }
-        vTaskDelay(pdMS_TO_TICKS(settings.poll_ms));
+        const bool slow = !reading.sensor && settings.poll_ms < RETRY_MS;
+        vTaskDelay(pdMS_TO_TICKS(slow ? RETRY_MS : settings.poll_ms));
     } while (!sensor.removed);
 
     if (module != NULL) {
