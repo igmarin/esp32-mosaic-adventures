@@ -67,6 +67,7 @@ USB. Changing the transport changes only `app_keyboard` and its setup; presence 
 - After starting, the board counts as present until a full away period passes, so a restart never wakes the Mac.
 - With no Bluetooth connection the arrival is not queued. A key sent minutes later would surprise.
 - The screen shows the connection, the state and a pause button. While paused, nothing is sent.
+- The screen dims or turns off while away, so it does not light a dark room.
 
 Known limit: the board cannot tell that I am sitting still, so it may go "away" while I read. The next movement then sends one key press, which should do nothing visible if the display is on.
 
