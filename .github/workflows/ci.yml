@@ -122,8 +122,11 @@ jobs:
           . "$IDF_PATH/export.sh"
           python3 scripts/ci_firmware.py build
 
+      # git diff alone skips untracked files, so a new app without a committed lock would pass.
       - name: Check that the build used the locked components
-        run: git diff --exit-code -- 'projects/*/dependencies.lock'
+        run: |
+          git add --intent-to-add -- 'projects/*/dependencies.lock'
+          git diff --exit-code -- 'projects/*/dependencies.lock'
 
       # It does not run main.c, so it does not replace the build above.
       - name: Simulator smoke test

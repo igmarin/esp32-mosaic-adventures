@@ -121,6 +121,9 @@ recompile, so delete the app's `build/` folder for the same answer as CI. `sim` 
 build first, and fails unless the host backend prints `last_error=` and every value is `0`.
 The simulator does not run `main.c`.
 
+CI also fails if the build rewrites an app's `dependencies.lock`, or creates one that was not
+committed.
+
 CI installs the ESP-IDF revision in [Setup](#setup) and caches it. When that revision changes,
 change `IDF_REVISION` in `.github/workflows/ci.yml` too; `make test` fails if they differ. A
 published container is not used: none has that revision, and with `espressif/idf:v6.2-beta1`
