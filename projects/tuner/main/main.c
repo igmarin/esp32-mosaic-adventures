@@ -98,6 +98,9 @@ static _Atomic int64_t mute_until_us;
 /**
  * Switch the motor off. Runs in the esp_timer task, MOTOR_MUTE_PULSE_US after buzz().
  *
+ * A stop that fails is logged and tried again one pulse later; until it succeeds the microphone
+ * stays muted and no other buzz starts.
+ *
  * @param arg Unused.
  */
 static void motor_off(void *arg)
@@ -108,6 +111,9 @@ static void motor_off(void *arg)
     atomic_store(&mute_until_us, motor_mute_after_off(esp_timer_get_time()));
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Motor not stopped (0x%x)", err);
+        if (esp_timer_start_once(motor_off_timer, MOTOR_MUTE_PULSE_US) == ESP_OK) {
+            return; /* Still running: the next attempt comes before the deadline passes. */
+        }
     }
     atomic_store(&motor_running, false);
 }
@@ -131,10 +137,9 @@ static void buzz(void)
         err = esp_timer_start_once(motor_off_timer, MOTOR_MUTE_PULSE_US);
     }
     if (err != ESP_OK) {
-        (void)bsp_motor_set(false); /* Never leave it on without a timer to stop it. */
-        atomic_store(&mute_until_us, 0);
-        atomic_store(&motor_running, false);
         ESP_LOGW(TAG, "Buzz failed (0x%x)", err);
+        /* Never leave it on without a timer to stop it. It may have run, so this mutes the tail. */
+        motor_off(NULL);
         return;
     }
     ESP_LOGI(TAG, "In tune: buzz");
