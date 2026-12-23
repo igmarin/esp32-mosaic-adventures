@@ -129,8 +129,12 @@ esp_gsp_err_t app_wake_start(esp_gsp_handle_t ui, app_wake_pair_cb_t on_pair, vo
     }
     const esp_gsp_err_t event_err = esp_gsp_on_event(ui, on_event, NULL);
     if (event_err != ESP_GSP_OK) {
-        /* A failed start leaves no timer behind; its own failure is only kept for diagnostics. */
-        remember_error(esp_gsp_timer_delete(ui, timer));
+        /* A failed start leaves no timer behind. */
+        const esp_gsp_err_t delete_err = esp_gsp_timer_delete(ui, timer);
+        if (delete_err != ESP_GSP_OK) {
+            /* The timer may still run draw(): touch only the atomic, not `draw_failed`. */
+            atomic_store(&screen_state.last_error, delete_err);
+        }
     }
     return event_err;
 }
