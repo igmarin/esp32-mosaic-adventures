@@ -6,7 +6,7 @@ Apps for Espressif's [ESP-Mosaico](https://docs.espressif.com/projects/esp-dev-k
 
 | App | What it does | Status |
 |---|---|---|
-| Tuner | Chromatic tuner for guitar and bass, using the board's microphone | In progress: pitch detection, microphone check and simulator screen done; wiring readings to the screen on the board is next |
+| Tuner | Chromatic tuner for guitar and bass, using the board's microphone | In progress: the screen follows the microphone; checking every open string on the board is next |
 | Wake the Mac | Notices when I approach, recognizes me with the camera and wakes the Mac over USB | Idea |
 
 ## Hardware

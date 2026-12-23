@@ -1,0 +1,14 @@
+menu "Tuner"
+
+    config TUNER_LOG_READINGS
+        bool "Log every pitch reading"
+        default n
+        help
+            Log one line per reading (every 64 ms) from the audio task:
+            rms, clarity, detected Hz, the note shown, its cents, the
+            detection time and the time of detection plus screen update.
+            Meant for microphone checks on the board; off by default
+            because it floods the console. The stack high-water-mark
+            lines are logged either way.
+
+endmenu

@@ -14,10 +14,25 @@ once, because the BSP's flags are not locked and the display uses them too.
   If the buffer is full or a read fails, the block is lost; the count of lost blocks rides
   in the header of the next block. After 25 failed reads in a row it logs one error and ends.
 - `audio_task` (priority 5) takes 8 blocks (64 ms) per reading, decimates to 8 kHz, slides
-  the window by 512 samples, runs `app_pitch` and logs one line per reading:
-  `rms=... clarity=... hz=... ms=...`, where `ms` is the analysis time only. A block that
-  reports lost blocks logs a warning and restarts the window, so no window mixes audio from
-  before and after a gap. If capture has ended it logs one error and ends.
+  the window by 512 samples and runs `app_pitch`. Every reading, found or not, goes through
+  a `tuner_model_t` owned by this task, and the view goes to the screen with
+  `app_tuner_show()`. Drawing errors, read with `app_tuner_last_error()`, are logged once
+  each and never stop the task. A block that reports lost blocks logs a warning and
+  restarts the window, so no window mixes audio from before and after a gap; the model, and
+  so the screen, keeps the last note until readings resume. If capture has ended it
+  clears the note from the screen, logs one error and ends.
+
+The controller reaches `audio_task` through one atomic pointer. `audio_task` starts first
+and loads it once per reading; until `app_main` stores it after `app_tuner_create()`
+succeeds (or forever, if a UI step fails) the pointer is NULL and the views are not drawn.
+The controller is never destroyed, so a loaded handle never dangles.
+
+`CONFIG_TUNER_LOG_READINGS` (menu "Tuner", default off) adds one line per reading:
+`rms=... clarity=... hz=... note=A2 cents=-3 ms=... total_ms=...`. `hz` is 0 when nothing
+was detected; `note=--1` (no name, octave -1) means the screen shows no note. `ms` is
+the detection time and `total_ms` detection plus model plus `app_tuner_show()`; the
+drawing itself happens later on the GSP render task and is not included. Both must stay
+well under the 64 ms between readings.
 
 When either task ends, for a setup failure or the reasons above, it sets a shared stop
 flag and the other task ends too: `capture_task` checks it once per block. The stream
@@ -27,8 +42,8 @@ buffer is deleted at once; if `capture_task` cannot be created, `audio_task` is 
 and deletes it.
 
 Each task logs its stack high-water mark once, after 100 readings. Audio failures end
-only the audio tasks; Recovery stays reachable. The screen is `app_tuner`; the
-readings are only logged for now and do not reach it yet.
+only the audio tasks; Recovery stays reachable. The stack lines are logged whether
+`CONFIG_TUNER_LOG_READINGS` is on or off.
 
 Private dependencies: `app_display`, `app_pitch`, `app_tuner`, the BSP
 (`esp-mosaico-bsp`), Iris, Recovery, bundle loading, screen mirroring, FreeRTOS,
