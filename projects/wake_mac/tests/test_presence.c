@@ -137,7 +137,11 @@ static void test_away_and_warmup_survive_a_whole_wrap(void)
     for (uint32_t step = 1; step <= 4; step++) {
         EXPECT(model, false, step * 0x40000000u, PRESENCE_AWAY, false);
     }
-    /* Neither present again nor warming up again: the next motion is one arrival. */
+    /* Just past where the away time was last counted from: a state worked out from the elapsed time
+     * alone would be present again here. */
+    presence_model_t later = model;
+    EXPECT(later, true, WARMUP_MS + 1, PRESENCE_PRESENT, true);
+    /* Not warming up again either: motion at the start of the counter is one arrival. */
     EXPECT(model, true, 1, PRESENCE_PRESENT, true);
     EXPECT(model, true, 2, PRESENCE_PRESENT, false);
 }
