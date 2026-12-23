@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import re
 import sys
 import tempfile
 import unittest
@@ -190,6 +191,18 @@ class SimulateTest(WorkspaceCase):
         self.add_app("tuner")
         status, _ = self.check(ci_firmware.simulate)
         self.assertEqual(status, 1)
+
+
+class WorkflowTest(unittest.TestCase):
+    """CI must build with the toolchain the apps are developed with."""
+
+    def test_ci_installs_the_revision_the_readme_pins(self):
+        """The README and the workflow name the same ESP-IDF revision."""
+        root = Path(__file__).resolve().parents[1]
+        readme = re.findall(r"git checkout ([0-9a-f]{40})", (root / "README.md").read_text(encoding="utf-8"))
+        workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertEqual(len(readme), 1)
+        self.assertEqual(re.findall(r"IDF_REVISION: ([0-9a-f]{40})", workflow), readme)
 
 
 class CommandTest(unittest.TestCase):

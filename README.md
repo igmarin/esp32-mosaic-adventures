@@ -121,8 +121,10 @@ recompile, so delete the app's `build/` folder for the same answer as CI. `sim` 
 build first, and fails unless the host backend prints `last_error=` and every value is `0`.
 The simulator does not run `main.c`.
 
-CI uses Espressif's `espressif/idf:v6.2-beta1` container, pinned by digest. It contains the
-ESP-IDF revision in [Setup](#setup) and is newer than it.
+CI installs the ESP-IDF revision in [Setup](#setup) and caches it. When that revision changes,
+change `IDF_REVISION` in `.github/workflows/ci.yml` too; `make test` fails if they differ. A
+published container is not used: none has that revision, and with `espressif/idf:v6.2-beta1`
+the tuner's bootloader is too large for its partition table.
 
 `make coverage` prints the line coverage of the tuner's plain C modules
 (`app_pitch.c`, `tuner_model.c`, `tuner_screen.c`) and fails if it is below `COVERAGE_MIN` in

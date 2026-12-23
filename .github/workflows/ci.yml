@@ -61,27 +61,53 @@ jobs:
 
   firmware:
     name: Firmware build and simulator
-    runs-on: ubuntu-latest
+    # Fixed, not ubuntu-latest: the cached Python environment of ESP-IDF depends on this image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
-    # v6.2-beta1 is the first published image that contains the ESP-IDF revision in README.md;
-    # it is newer than that revision. The digest keeps the image from moving.
-    container:
-      image: espressif/idf:v6.2-beta1@sha256:18a1092f3eb26f6fa9b94ffea7ccfce3f0cc4436d93790bfe9e2e7dad91e5fc9
-    # A container job skips the image's entrypoint, so each step that needs ESP-IDF sources export.sh.
-    defaults:
-      run:
-        shell: bash
+    env:
+      # The ESP-IDF revision in README.md; a test keeps the two equal. No published
+      # espressif/idf image has it, and the tuner's bootloader does not fit with v6.2-beta1.
+      IDF_REVISION: 7b9cc1ac79f865983f59bb8ff3ff43eb74ff1dbe
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The job's user does not own the checkout, which Git otherwise refuses to use.
       - name: Fetch the submodules
+        run: git submodule update --init
+
+      - name: Set the ESP-IDF path
+        run: echo "IDF_PATH=$HOME/esp/esp-idf" >> "$GITHUB_ENV"
+
+      # Restored and saved in separate steps, so a failing build does not throw the install away.
+      - name: Restore ESP-IDF
+        id: idf
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/esp/esp-idf
+            ~/.espressif
+          key: esp-idf-ubuntu-24.04-esp32s31-${{ env.IDF_REVISION }}
+
+      - name: Install ESP-IDF
+        if: steps.idf.outputs.cache-hit != 'true'
         run: |
-          git config --global --add safe.directory '*'
-          git submodule update --init
+          git init "$IDF_PATH"
+          git -C "$IDF_PATH" fetch --depth 1 https://github.com/espressif/esp-idf.git "$IDF_REVISION"
+          git -C "$IDF_PATH" checkout FETCH_HEAD
+          git -C "$IDF_PATH" submodule update --init --recursive --depth 1
+          "$IDF_PATH/install.sh" esp32s31
+          rm -rf "$HOME/.espressif/dist"
+
+      - name: Save ESP-IDF
+        if: steps.idf.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/esp/esp-idf
+            ~/.espressif
+          key: ${{ steps.idf.outputs.cache-primary-key }}
 
       - name: Cache the managed components
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
