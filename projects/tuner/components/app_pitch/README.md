@@ -62,14 +62,31 @@ if (step.window != NULL) {
 }
 ```
 
-- A `window_block_t` is a `gap` count followed by 384 stereo frames (8 ms). Its bytes may
-  arrive in chunks of any size; an incomplete block is never used.
+- A `window_block_t` is a `gap` count and a `muted` count followed by 384 stereo frames
+  (8 ms). Its bytes may arrive in chunks of any size; an incomplete block is never used.
 - 8 blocks make one reading (64 ms), which slides the window by 512 samples. From the
   start the first window is ready after 4 readings, then one after each reading.
 - A block with a non-zero `gap` (blocks lost, or left out on purpose, before it) restarts
   the window: the reading in progress is dropped, the next reading only warms up the
-  decimator filter, and 4 more readings fill the window. `step.gap` reports the count.
+  decimator filter, and 4 more readings fill the window. `step.gap` reports the count, and
+  `step.muted` how many of those were left out on purpose.
 - A returned window is valid until the next commit.
+
+## Motor mute
+
+`motor_mute.h` says which capture blocks to leave out because the vibration motor was
+audible in them. The caller keeps a deadline in microseconds of a monotonic clock:
+
+```c
+until = motor_mute_after_on(now);                  /* just before the motor starts */
+/* ... the motor runs ... */
+until = motor_mute_after_off(now);                 /* just after it stops */
+if (motor_mute_drops(until, now)) { }              /* right after each block is read */
+```
+
+A block is dropped when its read ends before the deadline: the 80 ms pulse, then a tail of
+120 ms for spin-down (estimated) and 38 ms for audio still queued before the read. A
+deadline of 0 drops nothing. The functions keep no state.
 
 ## Ownership and lifecycle
 

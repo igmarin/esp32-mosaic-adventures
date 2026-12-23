@@ -1,7 +1,7 @@
 # main: device composition root
 
-Initializes platform services, starts Recovery, starts the audio tasks, loads the UI
-bundle, prepares the display, starts GSP and attaches the application controller,
+Initializes platform services, starts Recovery, prepares the vibration motor, starts the
+audio tasks, loads the UI bundle, prepares the display, starts GSP and attaches the application controller,
 in that order. It contains no input handling, animation or drawing rules and
 exports no headers.
 
@@ -11,18 +11,39 @@ once, because the BSP's flags are not locked and the display uses them too.
 
 - `capture_task` (priority 6) reads the microphone at 48 kHz stereo with 30 dB gain in
   8 ms blocks and puts them in a stream buffer (4 readings, in PSRAM). It never analyzes.
-  If the buffer is full or a read fails, the block is lost; the count of lost blocks rides
-  in the header of the next block. After 25 failed reads in a row it logs one error and ends.
+  If the buffer is full or a read fails, the block is lost. A block that may hold motor
+  noise is read and dropped (see "Vibration" below). Both counts ride in the header of the
+  next block sent. After 25 failed reads in a row it logs one error and ends.
 - `audio_task` (priority 5) only moves the received bytes into a `window_assembler_t`
   (`app_pitch`), which takes 8 blocks (64 ms) per reading, decimates to 8 kHz and slides
   the window by 512 samples; the task runs `app_pitch_detect()` on each ready window. Every
   reading, found or not, goes through a `tuner_model_t` owned by this task, and the view
   goes to the screen with `app_tuner_show()`. Drawing errors, read with
   `app_tuner_last_error()`, are logged once each and never stop the task. A block that
-  reports lost blocks logs a warning and restarts the window: the next reading only warms
+  reports blocks left out before it restarts the window: the next reading only warms
   up the decimator and 4 more fill the window, so no window mixes audio from before and
-  after a gap. Meanwhile the model is not updated, so the screen keeps the last note. If
-  capture has ended it clears the note from the screen, logs one error and ends.
+  after a gap. Lost blocks log an `Audio gap` warning; blocks left out for the motor log
+  `Motor noise` at info level. Meanwhile the model is not updated, so the screen keeps the
+  last note. If capture has ended it clears the note from the screen, logs one error and ends.
+
+## Vibration
+
+When a view has `vibrate` set (once per in-tune arrival, see `tuner_model`), `audio_task`
+switches the motor on and starts a one-shot `esp_timer` that switches it off 80 ms later,
+so no task waits. It logs `In tune: buzz`. A request during a running buzz is ignored.
+
+Nothing the microphone hears from the motor is analyzed. Before the motor starts,
+`audio_task` publishes a deadline (`motor_mute.h`): the pulse, 120 ms for the motor to
+spin down (an estimate, not yet measured) and 38 ms for audio still queued in the I2S DMA.
+`capture_task` reads and drops every block whose read ends before it. Blocks already in
+the stream buffer were captured before the motor started and are analyzed. When the timer
+stops the motor it sets the deadline again from that moment. With the warm-up reading and
+the refill above, the first new reading comes about 0.56 s after the buzz starts, and the
+screen holds the note until then.
+
+`app_main` sets up the motor and the timer before the audio tasks. If either fails it logs
+`Vibration unavailable` and the tuner works without buzzing; a buzz that cannot start logs
+`Buzz failed` and leaves the motor off.
 
 The controller reaches `audio_task` through one atomic pointer. `audio_task` starts first
 and loads it once per reading; until `app_main` stores it after `app_tuner_create()`
