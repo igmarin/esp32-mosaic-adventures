@@ -1,9 +1,11 @@
 # app_presence
 
-Decides when someone arrived at the desk. For now it has only the rules, in plain C; reading the
-motion sensor comes with [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29).
+Decides when someone arrived at the desk, from the motion sensor of the Interaction module.
 
 - `presence_model.c`: away, arrival and present from motion and time, tested in `../../tests/`.
+- `presence_sensor.c`: what each read of the sensor means, including no sensor and failed reads,
+  tested in `../../tests/`.
+- `app_presence.c`: opens the module and reads it in its own task.
 
 ## Rules
 
@@ -31,7 +33,60 @@ Both are arguments of `presence_model_init()`.
 - The away time must be longer than the time between updates, and updates must be less than one
   wrap of the millisecond counter (about 49 days) apart. The counter may wrap.
 
-## Use
+## Reading the sensor
+
+`app_presence_start()` starts the `presence` task. It opens the module in either slot, with the
+LEDs off and the buttons in plain GPIO mode, reads it every `APP_PRESENCE_POLL_MS_DEFAULT`
+(100 ms, provisional until [#27](https://github.com/igmarin/esp32-mosaic-adventures/issues/27))
+and runs the rules above. The warm-up starts at the first good read.
+
+| What happens | Reading |
+|---|---|
+| Module missing when the task starts, or not opened | One "no sensor" reading, then the task ends |
+| Module removed | "No sensor", then the task closes the module and ends |
+| A read fails | The last reading again, without the arrival |
+| Reads fail for `PRESENCE_SENSOR_GAP_MS` (1 s) | "No sensor"; the next good read starts the rules again |
+
+A reading with no sensor never has motion or an arrival. After the task ends, no more readings
+come: a module put back is found only by a restart. Power the board off to insert or remove it.
+
+The module manager notices a removal after three probes, about 750 ms. Until then the reads
+succeed, and the pull-down on the motion pin should keep it low (not checked on the board).
+
+The task logs `motion=0` or `motion=1` when the level changes, and `No sensor`.
+
+```c
+static void on_reading(const presence_reading_t *reading)
+{
+    if (reading->arrived) {
+        /* Wake the Mac. */
+    }
+}
+
+app_presence_config_t config = APP_PRESENCE_CONFIG_DEFAULT();
+config.on_reading = on_reading;
+ESP_ERROR_CHECK_WITHOUT_ABORT(app_presence_start(&config));
+```
+
+`main` starts it after the screen, with no callback for now
+([#32](https://github.com/igmarin/esp32-mosaic-adventures/issues/32) connects it). The display
+and the module share the 3.3 V rail, and the BSP does not lock it, so start it only when the
+display is up. A screen that fails to start therefore also leaves the sensor unread.
+
+## Task, stack and ownership
+
+| Task | Stack | Priority | Owner |
+|---|---|---|---|
+| `presence` | 4096 bytes | 4 | this component |
+| `module_scan`, `module_event` | 4096 bytes each | 5 | the BSP's module manager, started by the open |
+
+- The `presence` task alone holds the module handle and the rules; nothing else calls the module.
+- `app_presence_start()` copies the configuration. `on_reading` runs on the `presence` task, must
+  not block, and gets a reading that is valid only during the call.
+- How much of the stack is used has not been measured on the board. The task logs its high-water
+  mark once, after 100 reads.
+
+## Using the rules alone
 
 ```c
 presence_model_t model;
@@ -44,5 +99,5 @@ if (update.arrived) {
 }
 ```
 
-The model uses only the standard library, allocates nothing and creates no task or timer. Use an
-instance from a single task.
+`presence_model` and `presence_sensor` use only the standard library, allocate nothing and create
+no task or timer. Use each instance from a single task.
