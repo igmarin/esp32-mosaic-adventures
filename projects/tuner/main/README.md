@@ -26,26 +26,6 @@ once, because the BSP's flags are not locked and the display uses them too.
   `Motor noise` at info level. Meanwhile the model is not updated, so the screen keeps the
   last note. If capture has ended it clears the note from the screen, logs one error and ends.
 
-## Vibration
-
-When a view has `vibrate` set (once per in-tune arrival, see `tuner_model`), `audio_task`
-switches the motor on and starts a one-shot `esp_timer` that switches it off 80 ms later,
-so no task waits. It logs `In tune: buzz`. A request during a running buzz is ignored.
-
-Nothing the microphone hears from the motor is analyzed. Before the motor starts,
-`audio_task` publishes a deadline (`motor_mute.h`): the pulse, 120 ms for the motor to
-spin down (an estimate, not yet measured) and 38 ms for audio still queued in the I2S DMA.
-`capture_task` reads and drops every block whose read ends before it. Blocks already in
-the stream buffer were captured before the motor started and are analyzed. When the timer
-stops the motor it sets the deadline again from that moment. With the warm-up reading and
-the refill above, the first new reading comes about 0.56 s after the buzz starts, and the
-screen holds the note until then.
-
-`app_main` sets up the motor and the timer before the audio tasks. If either fails it logs
-`Vibration unavailable` and the tuner works without buzzing; a buzz that cannot start logs
-`Buzz failed` and leaves the motor off. A stop that fails logs `Motor not stopped` and is
-retried every 80 ms, with the microphone muted until it succeeds.
-
 The controller reaches `audio_task` through one atomic pointer. `audio_task` starts first
 and loads it once per reading; until `app_main` stores it after `app_tuner_create()`
 succeeds (or forever, if a UI step fails) the pointer is NULL and the views are not drawn.
@@ -81,3 +61,27 @@ No startup error aborts or reboots. A failed `nvs_flash_init()` is logged and Re
 still starts (NVS is never erased). A failure of the bundle, display, screen mirror, GSP
 start or `app_tuner_create()` is logged and `app_main()` returns, leaving Recovery reachable.
 Build/run the project through the workspace launcher described in the root README.
+
+## Vibration
+
+This has not been checked on the board yet.
+
+When a view has `vibrate` set (once per in-tune arrival, see `tuner_model`), `audio_task`
+switches the motor on and starts a one-shot `esp_timer` that switches it off 80 ms later,
+so no task waits. It logs `In tune: buzz`. A request during a running buzz is ignored.
+
+Audio that may hold motor noise is not analyzed. Before the motor starts, `audio_task`
+publishes a deadline (`motor_mute.h`): the pulse, 120 ms for the motor to spin down (an
+estimate, not yet measured) and 38 ms for audio still queued in the I2S DMA.
+`capture_task` reads and drops every block while the motor is switched on, and every block
+whose read ends before the deadline. Blocks already in the stream buffer were captured
+before the motor started and are analyzed. When the timer stops the motor it sets the
+deadline again from that moment. With the warm-up reading and the refill above, the first
+new reading comes about 0.56 s after the buzz starts, and the screen holds the note until
+then.
+
+`app_main` sets up the motor and the timer before the audio tasks. If either fails it logs
+`Vibration unavailable` and the tuner works without buzzing; a buzz that cannot start logs
+`Buzz failed` and switches the motor off. A stop that fails logs `Motor not stopped` and is
+retried every 80 ms, with the microphone muted meanwhile. If a retry cannot be scheduled,
+capture resumes although the motor may still be running.
