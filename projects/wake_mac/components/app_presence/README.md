@@ -48,10 +48,12 @@ and runs the rules above. The warm-up starts at the first good read.
 | Reads fail for `PRESENCE_SENSOR_GAP_MS` (1 s) | "No sensor"; the next good read starts the rules again |
 
 A reading with no sensor never has motion or an arrival. After the task ends, no more readings
-come: a module put back is found only by a restart. Power the board off to insert or remove it.
+come: a module put back is found only by a restart. Power the board off before inserting the
+module.
 
-The module manager notices a removal after three probes, about 750 ms. Until then the reads
-succeed, and the pull-down on the motion pin should keep it low (not checked on the board).
+Removing it while the app runs is handled, but not checked on the board. The module manager
+notices it after three probes, about 750 ms. Until then the reads succeed, and the pull-down on
+the motion pin should keep it low.
 
 The task logs `motion=0` or `motion=1` when the level changes, and `No sensor`.
 
