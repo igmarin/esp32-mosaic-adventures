@@ -63,7 +63,7 @@ typedef struct {
 #define WAKE_SCREEN_COLOR_BUTTON 0x2C333D
 /** Button background while pressed; `pressed_color` of the buttons in `ui/main.json`. */
 #define WAKE_SCREEN_COLOR_PRESSED 0x000000
-/** Screen and button background while away: black pixels of the AMOLED panel emit no light. */
+/** Screen and button background while away: on an AMOLED panel, as assumed here, black emits no light. */
 #define WAKE_SCREEN_COLOR_AWAY_BG 0x000000
 /** Every text while away. */
 #define WAKE_SCREEN_COLOR_AWAY_TEXT 0x808080

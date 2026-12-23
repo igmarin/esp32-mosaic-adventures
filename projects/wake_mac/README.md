@@ -11,7 +11,8 @@ simulator shows the other states with scripted values.
 
 The screen says whether the Mac is connected, whether you are there and how long ago the last
 wake key was sent, and it has a pause button. While away it turns black with dim text, so it
-does not light a dark room; see [app_wake](components/app_wake/README.md#dimming-while-away).
+should not light a dark room (not checked on the board); see
+[app_wake](components/app_wake/README.md#dimming-while-away).
 
 | Still to do | Issue |
 |---|---|
@@ -20,6 +21,7 @@ does not light a dark room; see [app_wake](components/app_wake/README.md#dimming
 | Presence rules | [#28](https://github.com/igmarin/esp32-mosaic-adventures/issues/28) |
 | Read the motion sensor | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
+| Owner's approval of the status screen and its check on the board | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
 | Connect the parts | [#32](https://github.com/igmarin/esp32-mosaic-adventures/issues/32) |
 
 ## Commands

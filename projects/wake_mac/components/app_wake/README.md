@@ -11,10 +11,14 @@ The Wake the Mac status screen. It shows:
 
 ## Dimming while away
 
-The panel is an AMOLED, so a black pixel emits no light. While the presence is "Away" the whole
-screen turns black, every text turns to one dim gray (`#808080`, 5.3:1 on black) and the
-buttons keep only a faint outline. The buttons still work. The panel's brightness setting is not
-changed. "No sensor" is never dimmed: without a sensor the screen would stay dim for good.
+While the presence is "Away" the whole screen turns black, every text turns to one dim gray
+(`#808080`, 5.3:1 on black) and the buttons keep only a faint outline. The buttons still work.
+The panel's brightness setting is not changed. "No sensor" is never dimmed: without a sensor
+the screen would stay dim for good.
+
+This assumes an AMOLED panel, where a black pixel emits no light: the CO5300 is an AMOLED
+driver, but the repository does not say what the panel is, and how dark the away screen is in a
+room has not been checked on the board.
 
 ## Parts
 
@@ -25,8 +29,8 @@ changed. "No sensor" is never dimmed: without a sensor the screen would stay dim
 - `ui/main.json`: the scene, with its fonts and their license in `ui/fonts/`. CMake generates
   the bundle; generated bindings stay in the build.
 - `host/`: desktop adapter and its separate CMake build, excluded from the ESP32 build. It
-  steps through scripted states every 1.5 s, prints `wake_mac_backend: last_error=...` after
-  each loop and `wake_mac_backend: pair tapped` for the pair button.
+  steps through scripted states every 1.5 s, prints `wake_mac_backend: last_error=...` every
+  third step and `wake_mac_backend: pair tapped` for the pair button.
 
 The only public dependency is ESP-GSP. It never imports display, BSP, the sensor, the keyboard
 or `main`; the state types in `wake_screen.h` are its own.

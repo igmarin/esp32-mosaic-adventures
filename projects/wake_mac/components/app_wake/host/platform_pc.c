@@ -13,6 +13,9 @@
 /** Time spent in each scripted state, in ms. One loop fits a 15 s headless run. */
 #define SCRIPT_STEP_MS 1500
 
+/** Steps between reports: the last one of a 15 s run follows a whole loop, with time to spare. */
+#define REPORT_STEPS 3
+
 /** The scripted states, shown in order and then again. The first is the screen at start. */
 static const wake_status_t SCRIPT[] = {
     {WAKE_LINK_NOT_PAIRED, WAKE_PRESENCE_NO_SENSOR, false, 0},
@@ -41,16 +44,15 @@ static void report(void)
     fprintf(stderr, "wake_mac_backend: last_error=%d\n", (int)app_wake_last_error());
 }
 
-/** GSP timer: show the next scripted state, and report after every loop. */
+/** GSP timer: show the next scripted state, and report every REPORT_STEPS steps. */
 static void next_state(esp_gsp_handle_t ui, void *ctx)
 {
     (void)ui;
     (void)ctx;
-    const unsigned step = ++backend.steps % SCRIPT_STEPS;
-    if (step == 0) {
+    if (++backend.steps % REPORT_STEPS == 0) {
         report();
     }
-    app_wake_show(&SCRIPT[step]);
+    app_wake_show(&SCRIPT[backend.steps % SCRIPT_STEPS]);
 }
 
 /** Pair button: there is no Bluetooth here, so only say that the tap arrived. */
