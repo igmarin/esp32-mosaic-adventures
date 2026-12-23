@@ -1,0 +1,40 @@
+{
+  "screen": "wake",
+  "w": 480,
+  "h": 480,
+  "screen_bg": "#0E1116",
+  "font": "fonts/DejaVuSans.ttf",
+  "default_font_size": 20,
+  "swipe": false,
+  "objects": [
+    {
+      "type": "label",
+      "parent": -1,
+      "name": "title",
+      "x": 0,
+      "y": 160,
+      "w": 480,
+      "h": 56,
+      "text": "Wake the Mac",
+      "font": "fonts/DejaVuSans-Bold.ttf",
+      "font_size": 40,
+      "fg_color": "#F2F4F7",
+      "text_align": "center"
+    },
+    {
+      "type": "label",
+      "parent": -1,
+      "name": "status",
+      "bind": "status",
+      "x": 0,
+      "y": 250,
+      "w": 480,
+      "h": 40,
+      "text": " ",
+      "font_size": 26,
+      "font_charset": " Neghinosty",
+      "fg_color": "#A0A8B4",
+      "text_align": "center"
+    }
+  ]
+}
