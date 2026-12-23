@@ -96,7 +96,8 @@ static atomic_bool motor_running;
 static _Atomic int64_t mute_until_us;
 
 /**
- * Switch the motor off. Runs in the esp_timer task, MOTOR_MUTE_PULSE_US after buzz().
+ * Switch the motor off. Runs in the esp_timer task, MOTOR_MUTE_PULSE_US after buzz(); buzz() also
+ * calls it from audio_task when the start fails, with no timer armed.
  *
  * A stop that fails is logged and tried again one pulse later; until it succeeds the microphone
  * stays muted and no other buzz starts.
@@ -122,8 +123,8 @@ static void motor_off(void *arg)
  * Vibrate once, without waiting: a one-shot timer switches the motor off.
  *
  * The microphone deadline is published before the motor starts, so no block that hears it is kept.
- * Does nothing without a motor or while a buzz is running. A failure is logged and leaves the motor
- * off. Call only from audio_task.
+ * Does nothing without a motor or while a buzz is running. A failure is logged and switches the
+ * motor off with motor_off(). Call only from audio_task.
  */
 static void buzz(void)
 {
