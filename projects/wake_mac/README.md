@@ -5,8 +5,13 @@ motion sensor and presses one key that types nothing. I still unlock the Mac mys
 [design](../../docs/superpowers/specs/2026-12-22-wake-mac-design.md) has the goals, the limits
 and the risks.
 
-**State:** the app is an empty shell. It shows its name and "Nothing is sent yet". It does not
-read the motion sensor, use Bluetooth or send any key.
+**State:** the app has its status screen only. It does not read the motion sensor, use
+Bluetooth or send any key, so on the board it shows "Not paired" and "No sensor". The
+simulator shows the other states with scripted values.
+
+The screen says whether the Mac is connected, whether you are there and how long ago the last
+wake key was sent, and it has a pause button. While away it turns black with dim text, so it
+does not light a dark room; see [app_wake](components/app_wake/README.md#dimming-while-away).
 
 | Still to do | Issue |
 |---|---|
@@ -15,7 +20,6 @@ read the motion sensor, use Bluetooth or send any key.
 | Presence rules | [#28](https://github.com/igmarin/esp32-mosaic-adventures/issues/28) |
 | Read the motion sensor | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
-| Status screen with pause | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
 | Connect the parts | [#32](https://github.com/igmarin/esp32-mosaic-adventures/issues/32) |
 
 ## Commands
@@ -39,8 +43,9 @@ UART or USB Serial/JTAG; the [tuner README](../tuner/README.md) shows how to bui
 ## Parts
 
 - `main`: device startup only. It connects the parts.
-- `components/app_wake`: the screen. The plain C `wake_screen` has its texts, `app_wake.c` draws
-  them, `ui/main.json` is the scene and `host/` runs it in the simulator.
+- `components/app_wake`: the screen. The plain C `wake_screen` has its texts and colors,
+  `app_wake.c` draws them and handles the buttons, `ui/main.json` is the scene and `host/` runs
+  it in the simulator.
 - `components/app_display`: BSP-to-GSP display and optional touch.
 
 Dependency direction is `main -> app_wake -> ESP-GSP` and `main -> app_display -> BSP/ESP-GSP`.

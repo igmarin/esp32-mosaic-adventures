@@ -1,8 +1,9 @@
 # main: device composition root
 
 Initializes platform services, starts Recovery, loads the UI bundle, prepares the display,
-starts GSP and draws the screen, in that order. It contains no input handling or drawing rules
-and exports no headers.
+starts GSP and starts the screen, in that order. It contains no input handling or drawing rules
+and exports no headers. With no sensor and no Bluetooth yet, it gives the screen no status and
+no pair callback: the screen shows "Not paired" and "No sensor".
 
 Private dependencies: `app_display`, `app_wake`, Iris, Recovery, bundle loading, screen
 mirroring, NVS and logging. Shared product/platform components retain their names. Central
