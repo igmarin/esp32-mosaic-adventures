@@ -76,10 +76,10 @@ Each app's README has its build, simulator and install commands. Start with the
 ## Work in progress
 
 Tasks are [GitHub issues](https://github.com/igmarin/esp32-mosaic-adventures/issues), ordered on the
-[project board](https://github.com/users/igmarin/projects/16) (visible to its owner only). To continue in a new session, read
-[AGENTS.md](AGENTS.md) and the [status issue](https://github.com/igmarin/esp32-mosaic-adventures/issues/22).
- Each app has a design document in
-`docs/superpowers/specs/`.
+[project board](https://github.com/users/igmarin/projects/16)
+(visible to its owner only). To continue in a new session, read [AGENTS.md](AGENTS.md) and the
+[status issue](https://github.com/igmarin/esp32-mosaic-adventures/issues/22). Each app has a design
+document in `docs/superpowers/specs/`.
 
 ## Checks
 
