@@ -51,8 +51,6 @@ static const char *TAG = "tuner";
 /** Analysis runs below capture and above the idle task; the UI is not time critical. */
 #define AUDIO_PRIORITY 5
 
-#error "Temporary deliberate build error: proves that CI fails (#11)"
-
 /**
  * One capture block as it travels through the stream buffer.
  *
