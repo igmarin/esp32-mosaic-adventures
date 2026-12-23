@@ -6,13 +6,14 @@ motion sensor and presses one key that types nothing. I still unlock the Mac mys
 and the risks.
 
 **State:** the app is an empty shell. It shows its name and "Nothing is sent yet". It does not
-read the motion sensor, use Bluetooth or send any key.
+read the motion sensor, use Bluetooth or send any key. The
+[presence rules](components/app_presence/README.md) are written and tested on a computer, but
+nothing calls them yet; their times are provisional until the sensor is measured.
 
 | Still to do | Issue |
 |---|---|
 | Test whether a Bluetooth keyboard can wake the Mac | [#26](https://github.com/igmarin/esp32-mosaic-adventures/issues/26) |
 | Measure the motion sensor | [#27](https://github.com/igmarin/esp32-mosaic-adventures/issues/27) |
-| Presence rules | [#28](https://github.com/igmarin/esp32-mosaic-adventures/issues/28) |
 | Read the motion sensor | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
 | Status screen with pause | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
@@ -42,6 +43,8 @@ UART or USB Serial/JTAG; the [tuner README](../tuner/README.md) shows how to bui
 - `components/app_wake`: the screen. The plain C `wake_screen` has its texts, `app_wake.c` draws
   them, `ui/main.json` is the scene and `host/` runs it in the simulator.
 - `components/app_display`: BSP-to-GSP display and optional touch.
+- `components/app_presence`: the plain C `presence_model` decides away, arrival and present.
+  `main` does not use it yet.
 
 Dependency direction is `main -> app_wake -> ESP-GSP` and `main -> app_display -> BSP/ESP-GSP`.
 No component depends on `main` or on another application component.
