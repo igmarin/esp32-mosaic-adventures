@@ -46,11 +46,38 @@ app_pitch_destroy(pitch);
   `tests/test_peak.c` can drive it with exact correlation values; it is not part of the API.
   Its offset is always finite and within half a sample, and its height never exceeds 1.25.
 
+## Window assembler
+
+`window_assembler.h` turns a byte stream of capture blocks into the sliding window
+that `app_pitch_detect()` analyzes:
+
+```c
+window_assembler_init(assembler, pitch);           /* about 22 KB, not on the stack */
+size_t space;
+void *into = window_assembler_input(assembler, &space);
+size_t got = receive(into, space);                 /* any count up to space */
+window_step_t step = window_assembler_commit(assembler, got);
+if (step.window != NULL) {
+    app_pitch_detect(pitch, step.window, &hz);
+}
+```
+
+- A `window_block_t` is a `gap` count followed by 384 stereo frames (8 ms). Its bytes may
+  arrive in chunks of any size; an incomplete block is never used.
+- 8 blocks make one reading (64 ms), which slides the window by 512 samples. From the
+  start the first window is ready after 4 readings, then one after each reading.
+- A block with a non-zero `gap` (blocks lost, or left out on purpose, before it) restarts
+  the window: the reading in progress is dropped, the next reading only warms up the
+  decimator filter, and 4 more readings fill the window. `step.gap` reports the count.
+- A returned window is valid until the next commit.
+
 ## Ownership and lifecycle
 
 `app_pitch_create()` allocates all scratch memory (about 10 KB) once; detection never
 allocates. The caller owns the instance and releases it with `app_pitch_destroy()`.
 Input and output buffers belong to the caller and are not kept after a call returns.
+The caller also owns the `window_assembler_t` memory; it keeps the detector pointer, so
+the detector must outlive it, and nothing needs to be released.
 
 ## Threading
 

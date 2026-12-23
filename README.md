@@ -107,8 +107,8 @@ Python needs a docstring on every module, class and function. C needs a Doxygen
 malformed ones when the unit tests build with clang.
 
 `make coverage` prints the line coverage of the tuner's plain C modules
-(`app_pitch.c`, `tuner_model.c`, `tuner_screen.c`) and fails if it is below `COVERAGE_MIN` in
-`projects/tuner/tests/Makefile`, now 98%. The minimum only goes up: when coverage
+(`app_pitch.c`, `window_assembler.c`, `tuner_model.c`, `tuner_screen.c`) and fails if it is
+below `COVERAGE_MIN` in `projects/tuner/tests/Makefile`, now 99%. The minimum only goes up: when coverage
 rises, raise it; never lower it to make a change pass. On macOS the target uses
 `xcrun llvm-cov`; elsewhere it uses `clang`, `llvm-profdata` and `llvm-cov` from
 `PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV`, all from the

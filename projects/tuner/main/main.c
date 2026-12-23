@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include <stdatomic.h>
 #include <stdint.h>
-#include <string.h>
 
 #include "app_display.h"
 #include "app_pitch.h"
@@ -19,17 +18,10 @@
 #include "iris_screen_mirror.h"
 #include "nvs_flash.h"
 #include "ui_bundle.h"
+#include "window_assembler.h"
 
 static const char *TAG = "tuner";
 
-/** Stereo frames per capture block: 8 ms at 48 kHz, short enough to keep up with the I2S queue (20-30 ms). */
-#define BLOCK_FRAMES 384
-/** Blocks in one reading. 8 * 384 = 3072 frames (64 ms), a multiple of 6 as the decimator needs. */
-#define BLOCKS_PER_READING 8
-/** Stereo frames in one reading. */
-#define READ_FRAMES (BLOCK_FRAMES * BLOCKS_PER_READING)
-/** Samples at 8 kHz that one reading adds to the window (READ_FRAMES / 6). */
-#define HOP_SAMPLES (READ_FRAMES / 6)
 /** Readings the stream buffer can hold: the slack that lets analysis be slower than capture for a moment. */
 #define QUEUED_READINGS 4
 /** Microphone gain in dB. Tune from the measured levels. */
@@ -50,20 +42,6 @@ static const char *TAG = "tuner";
 #define CAPTURE_PRIORITY 6
 /** Analysis runs below capture and above the idle task; the UI is not time critical. */
 #define AUDIO_PRIORITY 5
-
-/**
- * One capture block as it travels through the stream buffer.
- *
- * `gap` is in-band: it rides in the same bytes as the audio, so the stream buffer keeps it in order
- * with the audio and no second channel can race with it.
- */
-typedef struct {
-    uint32_t gap;                      /**< Blocks lost just before this one (dropped or failed reads). */
-    int16_t samples[BLOCK_FRAMES * 2]; /**< Interleaved left/right samples at 48 kHz. */
-} audio_block_t;
-
-/** Bytes of one reading, as the decimator input. */
-#define READ_BYTES (BLOCKS_PER_READING * sizeof(((audio_block_t *)0)->samples))
 
 /** Audio from capture_task to audio_task. Created by audio_start(); deleted by release_stream(). */
 static StreamBufferHandle_t audio_stream;
@@ -110,7 +88,7 @@ static _Atomic(app_tuner_handle_t) screen;
  *
  * The stream buffer has one writer, so the free space can only grow between the check and the send:
  * a block is sent whole or not at all. When there is no room, the block is dropped and counted.
- * The count travels in the header of the next block that fits (see audio_block_t). A failed
+ * The count travels in the header of the next block that fits (see window_block_t). A failed
  * read also counts as a lost block. After READ_MAX_FAILURES failed reads in a row the task ends
  * with one error. Setup failure also ends only this task, so Recovery stays reachable. The task
  * also ends when audio_task has ended (pipeline_stop), checked once per block.
@@ -120,7 +98,7 @@ static _Atomic(app_tuner_handle_t) screen;
 static void capture_task(void *arg)
 {
     (void)arg;
-    audio_block_t *block = heap_caps_malloc(sizeof *block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    window_block_t *block = heap_caps_malloc(sizeof *block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     esp_codec_dev_handle_t mic = bsp_audio_codec_microphone_init();
     bool opened = false;
     if (block == NULL || mic == NULL) {
@@ -172,7 +150,7 @@ static void capture_task(void *arg)
         /* Always whole: this task is the only writer and the reader only frees space, so the
          * space checked above is still there. */
         xStreamBufferSend(audio_stream, block, sizeof *block, 0);
-        if (++sent == STACK_REPORT_READINGS * BLOCKS_PER_READING) {
+        if (++sent == STACK_REPORT_READINGS * WINDOW_READING_BLOCKS) {
             ESP_LOGI(TAG, "capture stack high-water mark: %u of %u bytes free",
                      (unsigned)uxTaskGetStackHighWaterMark(NULL), CAPTURE_STACK_BYTES);
         }
@@ -189,44 +167,19 @@ stop:
 }
 
 /**
- * Take one whole block from audio_stream, handling partial receives.
- *
- * @param block Receives the block. Owned by the caller.
- * @return true on success; false when capture has ended and no more data will come.
- */
-static bool receive_block(audio_block_t *block)
-{
-    size_t have = 0;
-    while (have < sizeof *block) {
-        /* Read the flag before receiving: if it was set, everything capture sent is already queued. */
-        const bool ended = atomic_load(&pipeline_stop);
-        const size_t got = xStreamBufferReceive(audio_stream, (uint8_t *)block + have, sizeof *block - have,
-                                                pdMS_TO_TICKS(RECEIVE_TIMEOUT_MS));
-        have += got;
-        /* Nothing more after the end, even with a partial block: drop it rather than wait forever. */
-        if (ended && got == 0) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/**
  * Turn blocks from audio_stream into pitch readings and show each one on the screen.
  *
- * Takes BLOCKS_PER_READING blocks, decimates them to 8 kHz and slides the analysis window by
- * HOP_SAMPLES. Every reading, found or not, goes through a tuner_model_t owned by this task, and
+ * The bytes received go to a window_assembler_t, which builds the analysis window. Every reading,
+ * found or not, goes through a tuner_model_t owned by this task, and
  * the resulting view goes to the screen with app_tuner_show() once app_main has published the
  * controller in `screen`; before that, and when the UI failed, the model still runs but nothing is
  * drawn. Drawing happens later on the render task, so its errors are read with
  * app_tuner_last_error(): each new one is logged once and never stops the task. With
  * CONFIG_TUNER_LOG_READINGS each reading is also logged.
  *
- * A block with a non-zero gap restarts the window: its reading in progress is thrown
- * away, the first complete reading after it only refreshes the decimator filter, and nothing is
- * analyzed until the window again holds APP_PITCH_WINDOW real samples. No window ever mixes audio
- * from before and after a gap. When capture has ended it clears the note from the screen, logs one
- * error and ends. Ending for any reason,
+ * A block with a non-zero gap restarts the window (see window_assembler.h); it is logged, and the
+ * model is not updated until a window is ready again. When capture has ended it clears the note
+ * from the screen, logs one error and ends. Ending for any reason,
  * setup failure included, sets pipeline_stop so capture_task ends as well.
  *
  * @param arg Unused.
@@ -235,52 +188,39 @@ static void audio_task(void *arg)
 {
     (void)arg;
     app_pitch_t *pitch = app_pitch_create();
-    audio_block_t *block = heap_caps_malloc(sizeof *block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    int16_t *stereo = heap_caps_malloc(READ_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    float *window = heap_caps_malloc(APP_PITCH_WINDOW * sizeof(float), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (pitch == NULL || block == NULL || stereo == NULL || window == NULL) {
-        ESP_LOGE(TAG, "Audio setup failed (pitch=%p block=%p buffer=%p window=%p)", (void *)pitch, (void *)block,
-                 (void *)stereo, (void *)window);
+    window_assembler_t *assembler = heap_caps_malloc(sizeof *assembler, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (pitch == NULL || assembler == NULL) {
+        ESP_LOGE(TAG, "Audio setup failed (pitch=%p assembler=%p)", (void *)pitch, (void *)assembler);
         goto stop;
     }
-    memset(window, 0, APP_PITCH_WINDOW * sizeof(float));
+    window_assembler_init(assembler, pitch);
 
-    size_t filled = 0; /* Real samples in the window, up to APP_PITCH_WINDOW. */
-    size_t blocks = 0; /* Blocks collected for the current reading. */
-    bool skip = false; /* The next complete reading only warms up the decimator after a gap. */
     unsigned readings = 0;
     esp_gsp_err_t logged_err = ESP_GSP_OK; /* Last drawing error logged, so each is logged once. */
     tuner_model_t model;                   /* Owned by this task alone: the model is not thread safe. */
     tuner_model_init(&model);
-    while (receive_block(block)) {
-        if (block->gap != 0) {
-            ESP_LOGW(TAG, "Audio gap: %u block(s) lost; window restarted", (unsigned)block->gap);
-            filled = 0;
-            blocks = 0;
-            skip = true;
+    for (;;) {
+        /* Read the flag before receiving: if it was set, everything capture sent is already queued. */
+        const bool ended = atomic_load(&pipeline_stop);
+        size_t space = 0;
+        void *into = window_assembler_input(assembler, &space);
+        const size_t got = xStreamBufferReceive(audio_stream, into, space, pdMS_TO_TICKS(RECEIVE_TIMEOUT_MS));
+        /* Nothing more after the end, even with a partial block: drop it rather than wait forever. */
+        if (ended && got == 0) {
+            break;
         }
-        memcpy(stereo + blocks * BLOCK_FRAMES * 2, block->samples, sizeof block->samples);
-        if (++blocks < BLOCKS_PER_READING) {
+        const window_step_t step = window_assembler_commit(assembler, got);
+        if (step.gap != 0) {
+            ESP_LOGW(TAG, "Audio gap: %u block(s) lost; window restarted", (unsigned)step.gap);
+        }
+        if (step.window == NULL) {
             continue;
-        }
-        blocks = 0;
-        memmove(window, window + HOP_SAMPLES, (APP_PITCH_WINDOW - HOP_SAMPLES) * sizeof(float));
-        app_pitch_decimate(pitch, stereo, READ_FRAMES, window + APP_PITCH_WINDOW - HOP_SAMPLES);
-        if (skip) {
-            skip = false;
-            continue;
-        }
-        if (filled < APP_PITCH_WINDOW) {
-            filled += HOP_SAMPLES;
-            if (filled < APP_PITCH_WINDOW) {
-                continue;
-            }
         }
         float hz = 0.0f;
 #if CONFIG_TUNER_LOG_READINGS
         const int64_t start = esp_timer_get_time();
 #endif
-        const bool found = app_pitch_detect(pitch, window, &hz);
+        const bool found = app_pitch_detect(pitch, step.window, &hz);
 #if CONFIG_TUNER_LOG_READINGS
         const int64_t detected_us = esp_timer_get_time();
 #endif
@@ -319,9 +259,7 @@ static void audio_task(void *arg)
 
 stop:
     app_pitch_destroy(pitch);
-    heap_caps_free(block);
-    heap_caps_free(stereo);
-    heap_caps_free(window);
+    heap_caps_free(assembler);
     atomic_store(&pipeline_stop, true);
     release_stream();
     vTaskDelete(NULL);
@@ -335,7 +273,7 @@ stop:
  */
 static void audio_start(void)
 {
-    audio_stream = xStreamBufferCreateWithCaps(QUEUED_READINGS * BLOCKS_PER_READING * sizeof(audio_block_t), 1,
+    audio_stream = xStreamBufferCreateWithCaps(QUEUED_READINGS * WINDOW_READING_BLOCKS * sizeof(window_block_t), 1,
                                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (audio_stream == NULL) {
         ESP_LOGE(TAG, "Audio stream buffer not created; the tuner cannot hear");
