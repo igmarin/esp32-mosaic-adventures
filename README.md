@@ -7,7 +7,7 @@ Apps for Espressif's [ESP-Mosaico](https://docs.espressif.com/projects/esp-dev-k
 | App | What it does | Status |
 |---|---|---|
 | Tuner | Chromatic tuner for guitar and bass, using the board's microphone | In progress: the screen follows the microphone; checking every open string on the board is next |
-| Wake the Mac | Notices when I approach and turns the Mac's display on | [Design approved](docs/superpowers/specs/2026-12-22-wake-mac-design.md). An [empty app](projects/wake_mac/README.md) that shows its name; no sensor or Bluetooth yet |
+| Wake the Mac | Notices when I approach and turns the Mac's display on | [Design approved](docs/superpowers/specs/2026-12-22-wake-mac-design.md). [In progress](projects/wake_mac/README.md): it cannot wake the Mac yet |
 
 ## Hardware
 
