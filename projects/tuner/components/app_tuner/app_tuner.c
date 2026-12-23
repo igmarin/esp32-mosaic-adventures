@@ -100,16 +100,14 @@ static bool draw(struct app_tuner *state, uint32_t packed)
         }
     }
     if (all || next.color != shown->color) {
-        /* One cached color for three labels: keep it only when all three took it. */
+        /* One cached color for three labels. If only some took it, no cached value is true:
+         * UINT32_MAX matches no color, so the next draw sends all three, whatever it wants. */
         bool colored = true;
         (void)sent(state, gsp_tuner_note_set_color_rgb888(state->ui, next.color), &colored);
         (void)sent(state, gsp_tuner_octave_set_color_rgb888(state->ui, next.color), &colored);
         (void)sent(state, gsp_tuner_hint_set_color_rgb888(state->ui, next.color), &colored);
-        if (colored) {
-            shown->color = next.color;
-        } else {
-            ok = false;
-        }
+        shown->color = colored ? next.color : UINT32_MAX;
+        ok = ok && colored;
     }
     if (all || strcmp(next.cents, shown->cents) != 0) {
         if (sent(state, gsp_tuner_cents_set_text(state->ui, next.cents), &ok)) {

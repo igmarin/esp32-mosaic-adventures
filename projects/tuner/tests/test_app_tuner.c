@@ -298,6 +298,24 @@ static void test_failed_color_is_sent_again(void)
     }
 }
 
+/**
+ * A color that only some labels took is not remembered as the old one: a next view in that old
+ * color must still repaint them.
+ */
+static void test_partial_color_is_not_cached_as_old(void)
+{
+    start();
+    fake.fails[HINT_COLOR] = true;
+    CHECK(show_note("A") == ESP_GSP_OK);
+    tick(); /* Note and octave turned green; the hint stayed gray. */
+    fake.fails[HINT_COLOR] = false;
+    CHECK(show_silence() == ESP_GSP_OK);
+    forget();
+    tick();
+    CHECK(fake.calls[NOTE_COLOR] == 1 && fake.calls[OCTAVE_COLOR] == 1 && fake.calls[HINT_COLOR] == 1);
+    finish();
+}
+
 /** Every other value is retried too. */
 static void test_every_failed_value_is_sent_again(void)
 {
@@ -336,6 +354,36 @@ static void test_retry_keeps_the_newer_view(void)
     fake.fails[CENTS_TEXT] = false;
     tick();
     CHECK(strcmp(fake.note, "E") == 0);
+    finish();
+}
+
+static void show_silent(void)
+{
+    CHECK(show_silence() == ESP_GSP_OK);
+}
+
+/**
+ * Silence may delete the timer while its draw is still running and about to fail. The view goes
+ * back to the mailbox, so the next call starts a timer again and the value arrives.
+ */
+static void test_failed_draw_after_timer_delete(void)
+{
+    start();
+    CHECK(show_note("A") == ESP_GSP_OK);
+    tick();
+    CHECK(show_silence() == ESP_GSP_OK);
+    fake.fails[CENTS_TEXT] = true;
+    fake.during_note = show_silent;
+    tick();
+    CHECK(fake.tick == NULL);
+    fake.fails[CENTS_TEXT] = false;
+    CHECK(show_silence() == ESP_GSP_OK);
+    CHECK(fake.created == 2);
+    forget();
+    tick();
+    CHECK(fake.calls[CENTS_TEXT] == 1 && total_calls() == 1);
+    CHECK(show_silence() == ESP_GSP_OK);
+    CHECK(fake.tick == NULL);
     finish();
 }
 
@@ -403,6 +451,8 @@ int main(void)
     test_failed_color_is_sent_again();
     test_every_failed_value_is_sent_again();
     test_retry_keeps_the_newer_view();
+    test_failed_draw_after_timer_delete();
+    test_partial_color_is_not_cached_as_old();
     test_timer_create_failure();
     test_timer_delete_failure();
     test_create_failure();
