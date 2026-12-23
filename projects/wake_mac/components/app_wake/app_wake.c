@@ -19,6 +19,9 @@
 /** Bit of `shown` set while paused; wake_screen_pack() leaves it clear. */
 #define SHOWN_PAUSED (1u << 31)
 
+/** Value of `shown` after a draw that failed: it matches no status, so the next tick draws again. */
+#define SHOWN_NONE UINT32_MAX
+
 /* The single screen. */
 static struct {
     esp_gsp_handle_t ui;          /**< Borrowed GSP instance. */
@@ -27,7 +30,8 @@ static struct {
     atomic_uint_least32_t status; /**< Latest packed status from app_wake_show(). */
     atomic_bool paused;           /**< Toggled by the pause button. */
     atomic_int last_error;        /**< Most recent failed GSP setter, or ESP_GSP_OK. */
-    uint32_t shown;               /**< Packed status on screen, plus SHOWN_PAUSED. */
+    uint32_t shown;               /**< Packed status on screen, plus SHOWN_PAUSED, or SHOWN_NONE. */
+    bool draw_failed;             /**< A setter failed in the current draw(). */
 } screen_state;
 
 /** Keep the error of a failed GSP setter for app_wake_last_error(). */
@@ -35,11 +39,13 @@ static void remember_error(esp_gsp_err_t err)
 {
     if (err != ESP_GSP_OK) {
         atomic_store(&screen_state.last_error, err);
+        screen_state.draw_failed = true;
     }
 }
 
 /**
- * Send every value of the screen to GSP. Changes are rare, so nothing is compared.
+ * Send every value of the screen to GSP. Changes are rare, so nothing is compared. If a setter
+ * fails, the next tick sends everything again, so the screen does not stay half updated.
  *
  * @param packed Packed status, plus SHOWN_PAUSED while paused.
  */
@@ -48,6 +54,7 @@ static void draw(uint32_t packed)
     const esp_gsp_handle_t ui = screen_state.ui;
     const wake_screen_t next = wake_screen_unpack(packed & ~SHOWN_PAUSED, (packed & SHOWN_PAUSED) != 0);
 
+    screen_state.draw_failed = false;
     remember_error(gsp_wake_background_set_color_rgb888(ui, next.background));
     remember_error(gsp_wake_title_set_text(ui, next.title_text));
     remember_error(gsp_wake_title_set_color_rgb888(ui, next.title_color));
@@ -69,7 +76,7 @@ static void draw(uint32_t packed)
     remember_error(gsp_wake_pair_label_set_visible(ui, next.pair_visible));
     remember_error(gsp_wake_pair_label_set_text(ui, next.pair_text));
     remember_error(gsp_wake_pair_label_set_color_rgb888(ui, next.button_text_color));
-    screen_state.shown = packed;
+    screen_state.shown = screen_state.draw_failed ? SHOWN_NONE : packed;
 }
 
 /** The status and pause state to show now. */
@@ -116,10 +123,16 @@ esp_gsp_err_t app_wake_start(esp_gsp_handle_t ui, app_wake_pair_cb_t on_pair, vo
     if (draw_err != ESP_GSP_OK) {
         return draw_err;
     }
-    if (!esp_gsp_timer_create(ui, APPLY_PERIOD_MS, apply_tick, NULL)) {
+    void *const timer = esp_gsp_timer_create(ui, APPLY_PERIOD_MS, apply_tick, NULL);
+    if (!timer) {
         return ESP_GSP_ERR_NO_MEM;
     }
-    return esp_gsp_on_event(ui, on_event, NULL);
+    const esp_gsp_err_t event_err = esp_gsp_on_event(ui, on_event, NULL);
+    if (event_err != ESP_GSP_OK) {
+        /* A failed start leaves no timer behind; its own failure is only kept for diagnostics. */
+        remember_error(esp_gsp_timer_delete(ui, timer));
+    }
+    return event_err;
 }
 
 void app_wake_show(const wake_status_t *status)
