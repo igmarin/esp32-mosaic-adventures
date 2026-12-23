@@ -21,8 +21,10 @@ cents, the -50..+50 marker, the hint and a fixed help line with the standard tun
 The note, octave and hint are green within ±3 cents, yellow from 4 to 25 cents and red from
 26 to 50 cents, either way; the marker stays white. The note and octave are left-aligned
 labels whose x is computed from the ink extents of DejaVu Sans Bold (tables in
-`tuner_screen.c`), so the pair is centered with an 8 px gap for every note. Changing the font
-or its sizes in `ui/main.json` means regenerating those tables.
+`tuner_screen.c`), so the pair is centered with an 8 px gap for every note.
+`tests/test_tuner_scene.py`, at the repository root, reads those extents from the font named in
+`ui/main.json` and fails when the tables no longer match, printing the rows to paste. It also
+checks that every label's text color is at least 4.5:1 against the background.
 
 The public dependency is ESP-GSP. There is no dependency on `app_pitch`, `app_display`
 or `main`. `host/` builds the same sources with a scripted reading loop for
@@ -33,7 +35,7 @@ tuner_model_t model;
 tuner_model_init(&model);
 app_tuner_handle_t screen;
 if (app_tuner_create(ui, &screen) == ESP_GSP_OK) {
-    /* Once per reading, from any task: */
+    /* Once per reading, from one task at a time: */
     tuner_view_t view = tuner_model_update(&model, found, hz);
     app_tuner_show(screen, &view);
 }
@@ -48,31 +50,39 @@ if (app_tuner_create(ui, &screen) == ESP_GSP_OK) {
   per arrival in tune, and again only after the note (letter or octave) changes or the
   offset passes 6 cents; only a full median of three readings can vibrate or re-arm.
 - `app_tuner_show()` keeps only the latest view and draws it on the next 25 ms timer
-  tick, sending only values that changed. It ignores `vibrate`. Cents are clamped to
-  -50..50 and the octave to one digit, 0..9.
-- `app_tuner_last_error()` returns the most recent failed GSP call, for diagnostics.
+  tick, sending only values that changed. A value whose setter fails is sent again every
+  tick until it is accepted. It ignores `vibrate`. Cents are clamped to -50..50 and the
+  octave to one digit, 0..9.
+- The 25 ms timer exists only while there is something to draw. `app_tuner_show()` creates
+  it for a new view and deletes it on the first silent call that finds silence already
+  drawn, so in silence the controller runs nothing on the render task. If the calls stop
+  (capture has ended), the timer keeps running. A timer that cannot be created is retried
+  on the next call.
+- `app_tuner_last_error()` returns the most recent failed GSP setter, or failed timer
+  creation or deletion in `app_tuner_show()`, for diagnostics.
 - Text labels never receive an empty string: silence sends a space, because GSP can draw
   an empty string as the missing glyph "?".
 
 ## Ownership and lifecycle
 
 `tuner_model_t` is a plain value owned by the caller; it allocates nothing. `tuner_screen`
-has no state. `app_tuner_create()` allocates the controller, draws silence, then registers
-one GSP timer. It does not use the scene's application event callback. The controller
-borrows `ui`, which must outlive it. On the device it lives until reboot. To tear it down,
-stop GSP timer dispatch first, then call `app_tuner_destroy()`, then close the UI. A failed
-destroy keeps the handle so the call can be retried.
+has no state. `app_tuner_create()` allocates the controller and draws silence; it holds at
+most one GSP timer, and none in silence. It does not use the scene's application event
+callback. The controller borrows `ui`, which must outlive it. On the device it lives until
+reboot. To tear it down, stop GSP timer dispatch first, then call `app_tuner_destroy()`, then
+close the UI. A failed destroy keeps the handle so the call can be retried.
 
 ## Threading
 
 - GSP setters may be called from any task; GSP queues them and applies them on the
   render task before the next frame (`esp_gsp.h`, "State updates" and "Component API").
-- `app_tuner_create()` draws the first frame from the calling task before it registers
-  the timer. After that the controller calls setters only on the render task, from the
+- `app_tuner_create()` draws the first frame from the calling task, before any timer
+  exists. After that the controller calls setters only on the render task, from the
   timer, and its cache of what is on screen is used only there.
-- `app_tuner_show()` touches only an atomic, so any task may call it (not an ISR). On the
-  device that is `audio_task`, once per reading.
-- Create, destroy and the GSP timer callback must not run concurrently with each other,
-  and destroy must not run concurrently with show.
+- `app_tuner_show()` may be called from any task, but from one at a time (not an ISR): it
+  owns the timer, and shares only an atomic mailbox with the render task. It calls no
+  setter. On the device that is `audio_task`, once per reading.
+- Create, destroy and `app_tuner_show()` must not run concurrently with each other.
+  Stop GSP timer dispatch before destroy.
 - A `tuner_model_t` is not thread safe; update it from one task. `tuner_screen` functions
   are pure and may be called from any task.

@@ -21,7 +21,7 @@
       "font": "fonts/DejaVuSans-Bold.ttf",
       "font_size": 120,
       "font_charset": " ABCDEFG#",
-      "fg_color": "#6B7380",
+      "fg_color": "#7D8593",
       "text_align": "left"
     },
     {
@@ -38,7 +38,7 @@
       "font": "fonts/DejaVuSans-Bold.ttf",
       "font_size": 52,
       "font_charset": " 0123456789",
-      "fg_color": "#6B7380",
+      "fg_color": "#7D8593",
       "text_align": "left"
     },
     {
@@ -139,7 +139,7 @@
       "font": "fonts/DejaVuSans-Bold.ttf",
       "font_size": 30,
       "font_charset": " PlayastringTUNEUPDOWNI",
-      "fg_color": "#6B7380",
+      "fg_color": "#7D8593",
       "text_align": "center"
     },
     {
@@ -152,7 +152,7 @@
       "h": 32,
       "text": "Guitar E2 A2 D3 G3 B3 E4 · Bass E1 A1 D2 G2",
       "font_size": 18,
-      "fg_color": "#6B7380",
+      "fg_color": "#7D8593",
       "text_align": "center"
     }
   ]

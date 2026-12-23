@@ -1,8 +1,9 @@
 # Unit tests for the plain C modules. Build with: make -C projects/tuner/tests
 # Each test_*.c is linked against MODULE_SRCS and run; any failure fails make.
+# test_app_tuner also links CONTROLLER_SRCS.
 # Builds with clang or gcc, chosen by CC from the command line or the environment (make's default is cc):
 #   make -C projects/tuner/tests CC=gcc
-# Line coverage of MODULE_SRCS, with clang: make -C projects/tuner/tests coverage
+# Line coverage of MODULE_SRCS and CONTROLLER_SRCS, with clang: make -C projects/tuner/tests coverage
 
 CFLAGS := -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g
 # -Wdocumentation (Doxygen checks) exists only in clang.
@@ -19,14 +20,17 @@ MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_
 	../components/app_tuner/include/tuner_model.h ../components/app_tuner/include/tuner_screen.h
 MODULE_INCLUDES := -I../components/app_pitch/include -I../components/app_pitch/private_include \
 	-I../components/app_tuner/include
+# The screen controller calls GSP, so only its own test links it, against the fake GSP in stubs/.
+CONTROLLER_SRCS := ../components/app_tuner/app_tuner.c
+CONTROLLER_HEADERS := ../components/app_tuner/include/app_tuner.h $(wildcard stubs/*.h)
 
 BUILD := build
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 
 # Coverage uses clang source-based coverage. COV_CC, LLVM_PROFDATA and LLVM_COV must
 # come from the same LLVM release. On macOS, Apple clang pairs with Xcode's tools.
-# COVERAGE_MIN is the minimum line coverage of MODULE_SRCS, in percent. It only goes
-# up: raise it when coverage rises, never lower it to make a change pass.
+# COVERAGE_MIN is the minimum line coverage of MODULE_SRCS and CONTROLLER_SRCS together,
+# in percent. It only goes up: raise it when coverage rises, never lower it to make a change pass.
 COVERAGE_MIN := 99
 # Not CC: coverage needs clang even when the plain tests build with gcc.
 COV_CC ?= clang
@@ -56,14 +60,18 @@ endif
 run-%: $(BUILD)/%
 	./$<
 
+$(BUILD)/test_app_tuner $(COV_BUILD)/test_app_tuner: EXTRA_SRCS := $(CONTROLLER_SRCS)
+$(BUILD)/test_app_tuner $(COV_BUILD)/test_app_tuner: EXTRA_INCLUDES := -Istubs
+$(BUILD)/test_app_tuner $(COV_BUILD)/test_app_tuner: $(CONTROLLER_SRCS) $(CONTROLLER_HEADERS)
+
 $(BUILD)/%: %.c $(MODULE_SRCS) $(MODULE_HEADERS) $(wildcard *.h) | $(BUILD)
-	$(CC) $(CFLAGS) -I. $(MODULE_INCLUDES) $< $(MODULE_SRCS) -o $@ $(LDLIBS)
+	$(CC) $(CFLAGS) -I. $(MODULE_INCLUDES) $(EXTRA_INCLUDES) $< $(MODULE_SRCS) $(EXTRA_SRCS) -o $@ $(LDLIBS)
 
 $(BUILD) $(COV_BUILD):
 	mkdir -p $@
 
-# Runs every test with coverage, prints the report for MODULE_SRCS only (test files
-# are left out) and fails if line coverage is below COVERAGE_MIN.
+# Runs every test with coverage, prints the report for MODULE_SRCS and CONTROLLER_SRCS only
+# (test files are left out) and fails if line coverage is below COVERAGE_MIN.
 coverage: $(COV_BINS)
 ifeq ($(TESTS),)
 	$(error no test_*.c files: nothing to measure)
@@ -71,15 +79,16 @@ endif
 	rm -f $(COV_BUILD)/*.profraw
 	@for t in $(COV_BINS); do LLVM_PROFILE_FILE=$$t.profraw ./$$t || exit 1; done
 	$(LLVM_PROFDATA) merge -sparse $(COV_BUILD)/*.profraw -o $(COV_PROFILE)
-	$(LLVM_COV) report $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS)
+	$(LLVM_COV) report $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS) $(CONTROLLER_SRCS)
 	@# Export to a file first, so a failing export stops make with its own error.
-	$(LLVM_COV) export -summary-only $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS) > $(COV_SUMMARY)
+	$(LLVM_COV) export -summary-only $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS) $(CONTROLLER_SRCS) \
+		> $(COV_SUMMARY)
 	@python3 -c 'import json, sys; p = json.load(open(sys.argv[1]))["data"][0]["totals"]["lines"]["percent"]; \
 		m = float(sys.argv[2]); print(f"Line coverage {p:.2f}%, minimum {m:g}%"); \
 		sys.exit(0 if p >= m else "Line coverage is below COVERAGE_MIN")' $(COV_SUMMARY) $(COVERAGE_MIN)
 
 $(COV_BUILD)/%: %.c $(MODULE_SRCS) $(MODULE_HEADERS) $(wildcard *.h) | $(COV_BUILD)
-	$(COV_CC) $(COV_CFLAGS) -I. $(MODULE_INCLUDES) $< $(MODULE_SRCS) -o $@ $(LDLIBS)
+	$(COV_CC) $(COV_CFLAGS) -I. $(MODULE_INCLUDES) $(EXTRA_INCLUDES) $< $(MODULE_SRCS) $(EXTRA_SRCS) -o $@ $(LDLIBS)
 
 clean:
 	rm -rf $(BUILD)

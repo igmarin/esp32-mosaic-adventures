@@ -27,7 +27,7 @@ Power the board off before inserting or removing a module.
 | `AGENTS.md` | Rules for working in this repository, for people and coding agents (`CLAUDE.md` points to it) |
 | `docs/superpowers/` | Design documents (`specs/`) and implementation plans (`plans/`) |
 | `scripts/ocr-review.sh` | Optional local code review; its header lists what it needs |
-| `tests/` | Python unit tests for `mosaico.py` |
+| `tests/` | Python unit tests for `mosaico.py` and for the tuner's scene and fonts |
 | `Makefile` | `make lint`, `make format`, `make test` and `make coverage` |
 | `requirements-dev.txt` | Pinned linter versions |
 | `.github/workflows/` | GitHub Actions workflows, including the CI checks |
@@ -106,8 +106,9 @@ Python needs a docstring on every module, class and function. C needs a Doxygen
 `/** ... */` comment on every public type and function; `-Wdocumentation` rejects
 malformed ones when the unit tests build with clang.
 
-`make coverage` prints the line coverage of the tuner's plain C modules
-(`app_pitch.c`, `window_assembler.c`, `tuner_model.c`, `tuner_screen.c`) and fails if it is
+`make coverage` prints the line coverage of the tuner's host-tested C files
+(`app_pitch.c`, `window_assembler.c`, `motor_mute.c`, `tuner_model.c`, `tuner_screen.c` and the
+screen controller `app_tuner.c`, tested against a fake GSP) and fails if it is
 below `COVERAGE_MIN` in `projects/tuner/tests/Makefile`, now 99%. The minimum only goes up: when coverage
 rises, raise it; never lower it to make a change pass. On macOS the target uses
 `xcrun llvm-cov`; elsewhere it uses `clang`, `llvm-profdata` and `llvm-cov` from

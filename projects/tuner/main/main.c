@@ -328,7 +328,7 @@ static void audio_task(void *arg)
         }
         const app_tuner_handle_t shown_on = atomic_load(&screen);
         if (shown_on != NULL) {
-            (void)app_tuner_show(shown_on, &view); /* Fails only for NULL arguments. */
+            (void)app_tuner_show(shown_on, &view); /* A failure is in app_tuner_last_error(), logged below. */
             const esp_gsp_err_t draw_err = app_tuner_last_error(shown_on);
             if (draw_err != logged_err) {
                 ESP_LOGE(TAG, "Screen update failed (%d)", (int)draw_err);
@@ -373,7 +373,9 @@ stop:
  */
 static void audio_start(void)
 {
-    audio_stream = xStreamBufferCreateWithCaps(QUEUED_READINGS * WINDOW_READING_BLOCKS * sizeof(window_block_t), 1,
+    /* One byte more than the blocks: this call creates the buffer statically, and FreeRTOS
+     * keeps one byte of static storage unused. */
+    audio_stream = xStreamBufferCreateWithCaps(QUEUED_READINGS * WINDOW_READING_BLOCKS * sizeof(window_block_t) + 1, 1,
                                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (audio_stream == NULL) {
         ESP_LOGE(TAG, "Audio stream buffer not created; the tuner cannot hear");
