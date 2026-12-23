@@ -94,7 +94,9 @@ jobs:
         if: steps.idf.outputs.cache-hit != 'true'
         run: |
           git init "$IDF_PATH"
-          git -C "$IDF_PATH" fetch --depth 1 https://github.com/espressif/esp-idf.git "$IDF_REVISION"
+          # ESP-IDF's submodule URLs are relative to its origin, so the remote has to exist.
+          git -C "$IDF_PATH" remote add origin https://github.com/espressif/esp-idf.git
+          git -C "$IDF_PATH" fetch --depth 1 origin "$IDF_REVISION"
           git -C "$IDF_PATH" checkout FETCH_HEAD
           git -C "$IDF_PATH" submodule update --init --recursive --depth 1
           "$IDF_PATH/install.sh" esp32s31
