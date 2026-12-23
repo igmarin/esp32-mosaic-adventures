@@ -84,19 +84,19 @@ success alone does not establish those contracts.
 
 ## Unit tests and coverage
 
-`tests/` holds host unit tests for the plain C modules `app_pitch` and
-`tuner_model`; they need no board and no ESP-IDF. CI runs them on every pull
+`tests/` holds host unit tests for the plain C modules `app_pitch`,
+`tuner_model` and `tuner_screen`; they need no board and no ESP-IDF. CI runs them on every pull
 request with clang and gcc. From the workspace root:
 
 ```sh
 make test                          # Python tests, then these tests with cc
 make -C projects/tuner/tests CC=gcc
-make coverage                      # clang coverage of app_pitch.c and tuner_model.c
+make coverage                      # clang coverage of the three modules
 ```
 
 The tests build with AddressSanitizer and UndefinedBehaviorSanitizer; with clang
 they also check Doxygen comments with `-Wdocumentation`. `make coverage` prints the
-`llvm-cov` report for the two modules (test files excluded) and fails if line
+`llvm-cov` report for the three modules (test files excluded) and fails if line
 coverage is below `COVERAGE_MIN` in `tests/Makefile`, now 98%. The minimum only
 goes up. On macOS it uses `xcrun llvm-cov`; set `COV_CC`, `LLVM_PROFDATA` and
 `LLVM_COV` to use another LLVM release.
