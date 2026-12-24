@@ -78,7 +78,8 @@ $(BUILD) $(COV_BUILD):
 	mkdir -p $@
 
 # Runs every test with coverage, prints the report for MODULE_SRCS and CONTROLLER_SRCS only
-# (test files are left out) and fails if line coverage is below COVERAGE_MIN.
+# (test files are left out). Fails if one of those sources is in no test binary, which llvm-cov
+# leaves out of the report without a message, or if line coverage is below COVERAGE_MIN.
 coverage: $(COV_BINS)
 ifeq ($(TESTS),)
 	$(error no test_*.c files: nothing to measure)
@@ -90,9 +91,14 @@ endif
 	@# Export to a file first, so a failing export stops make with its own error.
 	$(LLVM_COV) export -summary-only $(COV_OBJECTS) -instr-profile=$(COV_PROFILE) $(MODULE_SRCS) $(CONTROLLER_SRCS) \
 		> $(COV_SUMMARY)
-	@python3 -c 'import json, sys; p = json.load(open(sys.argv[1]))["data"][0]["totals"]["lines"]["percent"]; \
-		m = float(sys.argv[2]); print(f"Line coverage {p:.2f}%, minimum {m:g}%"); \
-		sys.exit(0 if p >= m else "Line coverage is below COVERAGE_MIN")' $(COV_SUMMARY) $(COVERAGE_MIN)
+	@python3 -c 'import json, os, sys; data = json.load(open(sys.argv[1]))["data"][0]; \
+		seen = {os.path.realpath(f["filename"]) for f in data["files"]}; \
+		lost = [s for s in sys.argv[3:] if os.path.realpath(s) not in seen]; \
+		lost and sys.exit("No coverage data, is each in a test binary? " + " ".join(lost)); \
+		p = data["totals"]["lines"]["percent"]; m = float(sys.argv[2]); \
+		print(f"Line coverage {p:.2f}%, minimum {m:g}%"); \
+		sys.exit(0 if p >= m else "Line coverage is below COVERAGE_MIN")' \
+		$(COV_SUMMARY) $(COVERAGE_MIN) $(MODULE_SRCS) $(CONTROLLER_SRCS)
 
 $(COV_BUILD)/%: %.c $(MODULE_SRCS) $(DEPS) | $(COV_BUILD)
 	$(COV_CC) $(COV_CFLAGS) -I. $(MODULE_INCLUDES) $(EXTRA_INCLUDES) $< $(MODULE_SRCS) $(EXTRA_SRCS) -o $@ $(LDLIBS)
