@@ -86,8 +86,7 @@ static void presence_task(void *arg)
             ESP_LOGI(TAG, "stack high-water mark: %u of %u bytes free", (unsigned)uxTaskGetStackHighWaterMark(NULL),
                      STACK_BYTES);
         }
-        const bool slow = !reading.sensor && settings.poll_ms < RETRY_MS;
-        vTaskDelay(pdMS_TO_TICKS(slow ? RETRY_MS : settings.poll_ms));
+        vTaskDelay(pdMS_TO_TICKS(reading.sensor ? settings.poll_ms : RETRY_MS));
     } while (!sensor.removed);
 
     if (module != NULL) {
@@ -102,7 +101,8 @@ static void presence_task(void *arg)
 esp_err_t app_presence_start(const app_presence_config_t *config)
 {
     static bool started;
-    if (config == NULL || pdMS_TO_TICKS(config->poll_ms) == 0 || config->away_ms <= config->poll_ms) {
+    if (config == NULL || pdMS_TO_TICKS(config->poll_ms) == 0 ||
+        !presence_sensor_times_ok(config->poll_ms, config->away_ms)) {
         return ESP_ERR_INVALID_ARG;
     }
     if (started) {

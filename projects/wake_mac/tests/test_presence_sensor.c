@@ -124,8 +124,20 @@ static void test_counter_wraps_around(void)
     EXPECT_NO_SENSOR(fail_at(&sensor, start + PRESENCE_SENSOR_GAP_MS));
 }
 
+static void test_times_that_would_break_the_readings_are_rejected(void)
+{
+    CHECK(presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS - 1, AWAY_MS));
+    /* A poll as long as the gap would turn one failed read into "no sensor". */
+    CHECK(!presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS, AWAY_MS));
+    CHECK(!presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS + 1, AWAY_MS));
+    /* The away time must be longer than one poll. */
+    CHECK(presence_sensor_times_ok(100, 101));
+    CHECK(!presence_sensor_times_ok(100, 100));
+}
+
 int main(void)
 {
+    test_times_that_would_break_the_readings_are_rejected();
     test_missing_module_never_reports_motion();
     test_removed_module_stays_gone();
     test_arrival_is_reported_once();

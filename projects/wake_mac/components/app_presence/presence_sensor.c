@@ -2,6 +2,11 @@
 
 #include "presence_sensor.h"
 
+bool presence_sensor_times_ok(uint32_t poll_ms, uint32_t away_ms)
+{
+    return poll_ms < PRESENCE_SENSOR_GAP_MS && away_ms > poll_ms;
+}
+
 void presence_sensor_init(presence_sensor_t *sensor, uint32_t away_ms, uint32_t warmup_ms)
 {
     *sensor = (presence_sensor_t){.away_ms = away_ms, .warmup_ms = warmup_ms};

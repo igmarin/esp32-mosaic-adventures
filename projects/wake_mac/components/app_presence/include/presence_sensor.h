@@ -43,6 +43,17 @@ typedef struct {
 } presence_sensor_t;
 
 /**
+ * Check that a poll period and an away time give usable readings.
+ *
+ * A poll period of PRESENCE_SENSOR_GAP_MS or more would make a single failed read mean no sensor.
+ *
+ * @param poll_ms Time between two reads.
+ * @param away_ms Time without motion before away.
+ * @return true when `poll_ms` is shorter than PRESENCE_SENSOR_GAP_MS and `away_ms` is longer than `poll_ms`.
+ */
+bool presence_sensor_times_ok(uint32_t poll_ms, uint32_t away_ms);
+
+/**
  * Start with no sensor. The presence rules start at the first good read.
  *
  * @param sensor    Instance to initialize. Must not be NULL.
