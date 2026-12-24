@@ -6,6 +6,14 @@ dependencies:
   esp_iris:
     version: "*"
     override_path: "../../../submodule/esp-mosaico-utils/ESP-Iris/components/esp_iris"
+  # Kept at the version the tuner builds with: adding the module would pick a newer one.
+  espressif/esp_codec_dev: "==2.0.0-rc1"
+  mosaico_module_interact:
+    version: "*"
+    override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_interact"
+  mosaico_module_mgr:
+    version: "*"
+    override_path: "../../../submodule/esp-mosaico-bsp/components/mosaico_module_mgr"
   espressif/esp-gsp: "==1.12.1"
   # The BSP display adapter uses headers deprecated by LVGL 9.6.
   lvgl/lvgl: "==9.5.0"

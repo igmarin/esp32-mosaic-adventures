@@ -5,16 +5,16 @@ motion sensor and presses one key that types nothing. I still unlock the Mac mys
 [design](../../docs/superpowers/specs/2026-12-22-wake-mac-design.md) has the goals, the limits
 and the risks.
 
-**State:** the app is an empty shell. It shows its name and "Nothing is sent yet". It does not
-read the motion sensor, use Bluetooth or send any key. The
-[presence rules](components/app_presence/README.md) are written and tested on a computer, but
-nothing calls them yet; their times are provisional until the sensor is measured.
+**State:** the app shows its name and "Nothing is sent yet". It
+[reads the motion sensor](components/app_presence/README.md) and logs its changes, but the screen
+does not show them yet, and it does not use Bluetooth or send any key. The sensor reading has not
+been checked on the board, and its times are provisional until the sensor is measured.
 
 | Still to do | Issue |
 |---|---|
 | Test whether a Bluetooth keyboard can wake the Mac | [#26](https://github.com/igmarin/esp32-mosaic-adventures/issues/26) |
 | Measure the motion sensor | [#27](https://github.com/igmarin/esp32-mosaic-adventures/issues/27) |
-| Read the motion sensor | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
+| Check the motion sensor reading on the board | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
 | Status screen with pause | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
 | Connect the parts | [#32](https://github.com/igmarin/esp32-mosaic-adventures/issues/32) |
@@ -43,10 +43,11 @@ UART or USB Serial/JTAG; the [tuner README](../tuner/README.md) shows how to bui
 - `components/app_wake`: the screen. The plain C `wake_screen` has its texts, `app_wake.c` draws
   them, `ui/main.json` is the scene and `host/` runs it in the simulator.
 - `components/app_display`: BSP-to-GSP display and optional touch.
-- `components/app_presence`: the plain C `presence_model` decides away, arrival and present.
-  `main` does not use it yet.
+- `components/app_presence`: reads the Interaction module's motion sensor. The plain C
+  `presence_model` and `presence_sensor` decide away, arrival, present and no sensor.
 
-Dependency direction is `main -> app_wake -> ESP-GSP` and `main -> app_display -> BSP/ESP-GSP`.
+Dependency direction is `main -> app_wake -> ESP-GSP`, `main -> app_display -> BSP/ESP-GSP` and
+`main -> app_presence -> Interaction module driver`.
 No component depends on `main` or on another application component.
 [`AGENTS.md`](AGENTS.md) has the rules for changing the app.
 
