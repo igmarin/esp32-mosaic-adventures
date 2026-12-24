@@ -19,9 +19,10 @@ static struct {
 /**
  * Start the device: Recovery, UI bundle, display, GSP, the screen and the motion sensor.
  *
- * Called once by ESP-IDF in task context. Returns after startup. It never aborts: a failed NVS
- * init is logged and Recovery still starts (NVS is never erased), and a failed UI step is logged
- * and returns early, so Recovery stays reachable.
+ * Called once by ESP-IDF in task context. Returns after startup. app_main() itself never aborts:
+ * a failed NVS init is logged and Recovery still starts (NVS is never erased), and a failed UI
+ * step is logged and returns early, so Recovery stays reachable. iris_ota_support_start() does
+ * abort if Recovery support cannot start.
  */
 void app_main(void)
 {
