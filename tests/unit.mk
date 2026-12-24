@@ -20,7 +20,9 @@
 TESTS_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 SHARED_STUBS := $(TESTS_DIR)c/stubs
 
-CFLAGS := -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g
+# A sanitizer report ends the test (-fno-sanitize-recover); without it UBSan prints and goes on.
+CFLAGS := -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -Wstrict-prototypes -Wmissing-prototypes \
+	-Wundef -Wformat=2 -Wvla -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -g
 # -Wdocumentation (Doxygen checks) exists only in clang.
 ifneq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
 CFLAGS += -Wdocumentation

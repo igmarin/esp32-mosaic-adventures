@@ -80,8 +80,8 @@ make coverage
 - `lint` checks style and docstrings and changes nothing. `format` rewrites files.
 - `test` runs the Python and C unit tests. CI runs the C tests with both clang and gcc.
 - `coverage` measures C coverage with clang and fails below the minimum.
-- The C tests need no board and no ESP-IDF. They run with address and undefined-behavior
-  sanitizers, and clang also checks Doxygen comments.
+- The C tests need no board and no ESP-IDF. Warnings are errors, any address or
+  undefined-behavior sanitizer report fails the test, and clang also checks Doxygen comments.
 - Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It lists the
   app's sources and includes the shared rules in [`tests/unit.mk`](tests/unit.mk). Each compiler
   builds into its own folder under `tests/build/`.
