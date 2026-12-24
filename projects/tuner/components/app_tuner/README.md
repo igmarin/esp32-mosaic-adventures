@@ -55,9 +55,10 @@ if (app_tuner_create(ui, &screen) == ESP_GSP_OK) {
   octave to one digit, 0..9.
 - The 25 ms timer exists only while there is something to draw. `app_tuner_show()` creates
   it for a new view and deletes it on the first silent call that finds silence already
-  drawn, so in silence the controller runs nothing on the render task. If the calls stop
-  (capture has ended), the timer keeps running. A timer that cannot be created is retried
-  on the next call.
+  drawn, so in silence the controller runs nothing on the render task. A timer that cannot
+  be created is retried on the next call. If the calls stop, the timer keeps running and
+  nothing is retried, so a caller that stops keeps sending silence for a while first, as
+  `main` does when capture has ended.
 - `app_tuner_last_error()` returns the most recent failed GSP setter, or failed timer
   creation or deletion in `app_tuner_show()`, for diagnostics.
 - Text labels never receive an empty string: silence sends a space, because GSP can draw

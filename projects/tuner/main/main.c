@@ -33,6 +33,10 @@ static const char *TAG = "tuner";
 #define READ_MAX_FAILURES 25
 /** Wait in audio_task for data, in ms, before it checks whether capture has ended. */
 #define RECEIVE_TIMEOUT_MS 1000
+/** Silent views audio_task sends after capture ends: about a second of retries at one per reading. */
+#define CLEAR_CALLS 16
+/** Time between them, in ms: the time of one reading. */
+#define CLEAR_PERIOD_MS 64
 /** Readings after which each task logs its stack high-water mark once. */
 #define STACK_REPORT_READINGS 100
 /** Capture stack in bytes: small locals, the buffer is on the heap. */
@@ -356,7 +360,15 @@ static void audio_task(void *arg)
     if (last_screen != NULL) {
         tuner_model_init(&model);
         const tuner_view_t silence = tuner_model_update(&model, false, 0.0f);
-        (void)app_tuner_show(last_screen, &silence);
+        /* Repeated as the readings were: a later call retries what failed and deletes the draw timer. */
+        for (int i = 0; i < CLEAR_CALLS; i++) {
+            (void)app_tuner_show(last_screen, &silence);
+            vTaskDelay(pdMS_TO_TICKS(CLEAR_PERIOD_MS));
+        }
+        const esp_gsp_err_t draw_err = app_tuner_last_error(last_screen);
+        if (draw_err != logged_err) {
+            ESP_LOGE(TAG, "Screen update failed (%d)", (int)draw_err);
+        }
     }
     ESP_LOGE(TAG, "Audio stopped: the microphone capture has ended");
 
