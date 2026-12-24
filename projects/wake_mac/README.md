@@ -75,5 +75,7 @@ make -C projects/wake_mac/tests coverage
 
 New component sources and headers are picked up automatically. In
 [`tests/Makefile`](tests/Makefile), add a new include directory to `MODULE_INCLUDES`, and a source
-that needs ESP-IDF or GSP to the list left out of `MODULE_SRCS`. See
-[Checks](../../README.md#checks).
+that needs ESP-IDF or GSP to the list left out of `MODULE_SRCS`. A screen controller tested against
+the fake GSP also goes in `CONTROLLER_SRCS`, and its test in `CONTROLLER_TESTS`. The fake is
+[`tests/c/stubs/esp_gsp.h`](../../tests/c/stubs/esp_gsp.h) plus the screen's setters in
+`tests/stubs/`. See [Checks](../../README.md#checks).

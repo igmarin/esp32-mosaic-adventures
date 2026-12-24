@@ -3,12 +3,13 @@
 
 /**
  * @file
- * The part of ESP-GSP that app_tuner.c uses, for the host tests. A test of another screen
- * controller adds what it needs here. A test that links a controller implements these
- * functions. Real behavior is documented in the component's own esp_gsp.h.
+ * The part of ESP-GSP that the apps' screen controllers use, for the host tests. A test of
+ * another screen controller adds what it needs here. A test that links a controller implements
+ * the functions it calls. Real behavior is documented in the component's own esp_gsp.h.
  */
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /** Error code of a GSP call. */
@@ -48,3 +49,29 @@ void *esp_gsp_timer_create(esp_gsp_handle_t gsp, uint32_t period_ms, esp_gsp_tim
  * @return ESP_GSP_OK or an error.
  */
 esp_gsp_err_t esp_gsp_timer_delete(esp_gsp_handle_t gsp, void *timer);
+
+/** Kind of a UI event. */
+typedef enum {
+    ESP_GSP_EVENT_CALL = 0,      /**< A `callback` action of the scene fired. */
+    ESP_GSP_EVENT_SCENE_CHANGED, /**< Navigation settled. */
+} esp_gsp_event_type_t;
+
+/** A UI event; only the fields the generated predicates read. */
+typedef struct {
+    esp_gsp_event_type_t type; /**< Kind of the event. */
+    uint16_t action_id;        /**< Id of the callback, for ESP_GSP_EVENT_CALL. */
+    uint16_t scene_id;         /**< Scene on screen. */
+} esp_gsp_event_t;
+
+/** Event callback on the render task. */
+typedef void (*esp_gsp_event_cb_t)(esp_gsp_handle_t gsp, const esp_gsp_event_t *event, void *user_ctx);
+
+/**
+ * Register the application's event callback.
+ *
+ * @param gsp      Instance.
+ * @param cb       Callback.
+ * @param user_ctx Passed to the callback.
+ * @return ESP_GSP_OK or an error.
+ */
+esp_gsp_err_t esp_gsp_on_event(esp_gsp_handle_t gsp, esp_gsp_event_cb_t cb, void *user_ctx);
