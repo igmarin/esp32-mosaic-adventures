@@ -1,8 +1,8 @@
 # Repository checks. Never touches submodule/.
 #   make lint    check style and docstrings, change nothing
 #   make format  rewrite files to match the style
-#   make test    run the Python and C unit tests
-#   make coverage  run the C unit tests with clang coverage; fails below the minimum
+#   make test    run the Python unit tests and every app's C unit tests
+#   make coverage  run every app's C unit tests with clang coverage; fails below the app's minimum
 
 CLANG_FORMAT := $(shell command -v clang-format 2>/dev/null || echo xcrun clang-format)
 # Major version, empty when clang-format is missing. .clang-format-ignore needs 18 or later.
@@ -13,6 +13,10 @@ FILES := $(shell git ls-files --cached --others --exclude-standard -- '*.py' 'pr
 PY_FILES := $(filter %.py,$(FILES))
 # Template components are listed in .clang-format-ignore, which clang-format applies.
 C_FILES := $(filter %.c %.h,$(FILES))
+
+# Every app, found by its CMakeLists.txt. Each one needs tests/Makefile: without it, make fails
+# instead of skipping the app.
+APPS := $(patsubst %/CMakeLists.txt,%,$(wildcard projects/*/CMakeLists.txt))
 
 .PHONY: lint format test coverage check-clang-format
 lint: check-clang-format
@@ -26,10 +30,10 @@ format: check-clang-format
 
 test:
 	python3 -m unittest discover -s tests
-	$(MAKE) -C projects/tuner/tests
+	@for app in $(APPS); do $(MAKE) -C $$app/tests || exit 1; done
 
 coverage:
-	$(MAKE) -C projects/tuner/tests coverage
+	@for app in $(APPS); do $(MAKE) -C $$app/tests coverage || exit 1; done
 
 check-clang-format:
 	@major="$(CLANG_FORMAT_MAJOR)"; \

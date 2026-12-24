@@ -7,7 +7,7 @@ Apps for Espressif's [ESP-Mosaico](https://docs.espressif.com/projects/esp-dev-k
 | App | What it does | Status |
 |---|---|---|
 | Tuner | Chromatic tuner for guitar and bass, using the board's microphone | In progress: the screen follows the microphone; checking every open string on the board is next |
-| Wake the Mac | Notices when I approach and turns the Mac's display on | [Design approved](docs/superpowers/specs/2026-12-22-wake-mac-design.md), not started |
+| Wake the Mac | Notices when I approach and turns the Mac's display on | [Design approved](docs/superpowers/specs/2026-12-22-wake-mac-design.md). [In progress](projects/wake_mac/README.md): it cannot wake the Mac yet |
 
 ## Hardware
 
@@ -21,7 +21,7 @@ Power the board off before inserting or removing a module.
 
 | Path | Contents |
 |---|---|
-| `projects/` | The apps, one folder each (`tuner`) |
+| `projects/` | The apps, one folder each (`tuner`, `wake_mac`) |
 | `mosaico.py` | Command to create, simulate and install apps |
 | `.mosaico.json` | Configuration read by that command |
 | `AGENTS.md` | Rules for working in this repository, for people and coding agents (`CLAUDE.md` points to it) |
@@ -107,6 +107,9 @@ Python needs a docstring on every module, class and function. C needs a Doxygen
 `/** ... */` comment on every public type and function; `-Wdocumentation` rejects
 malformed ones when the unit tests build with clang.
 
+`make test` and `make coverage` run the unit tests of every app under `projects/`; an app
+without `tests/Makefile` makes them fail.
+
 A second CI job builds the firmware and runs the simulator. To run the same two steps,
 initialize both submodules and activate ESP-IDF as in [Setup](#setup):
 
@@ -129,13 +132,12 @@ change `IDF_REVISION` in `.github/workflows/ci.yml` too; `make test` fails if th
 published container is not used: none has that revision, and with `espressif/idf:v6.2-beta1`
 the tuner's bootloader is too large for its partition table.
 
-`make coverage` prints the line coverage of the tuner's plain C modules
-(`app_pitch.c`, `window_assembler.c`, `motor_mute.c`, `tuner_model.c`, `tuner_screen.c`) and
-fails if it is below `COVERAGE_MIN` in `projects/tuner/tests/Makefile`, now 99%. The minimum only goes up: when coverage
-rises, raise it; never lower it to make a change pass. On macOS the target uses
-`xcrun llvm-cov`; elsewhere it uses `clang`, `llvm-profdata` and `llvm-cov` from
-`PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV`, all from the
-same LLVM release.
+`make coverage` prints the line coverage of each app's plain C modules (`MODULE_SRCS` in its
+`tests/Makefile`) and fails if it is below `COVERAGE_MIN` in that file, now 99% for the tuner
+and 98% for `wake_mac`. The minimum only goes up: when coverage rises, raise it; never lower it
+to make a change pass. On macOS the target uses `xcrun llvm-cov`; elsewhere it uses `clang`,
+`llvm-profdata` and `llvm-cov` from `PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and
+`LLVM_COV`, all from the same LLVM release.
 
 ## If the board does not start
 
