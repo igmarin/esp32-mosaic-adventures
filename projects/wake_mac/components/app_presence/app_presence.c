@@ -26,9 +26,10 @@ static const char *TAG = "app_presence";
 #define DISCOVERY_MS 5000
 
 /* main only logs a rejected configuration, so bad defaults must not build. */
-_Static_assert(APP_PRESENCE_POLL_MS_DEFAULT <= PRESENCE_SENSOR_GAP_MS / 2 &&
+_Static_assert(pdMS_TO_TICKS(APP_PRESENCE_POLL_MS_DEFAULT) > 0 &&
+                   APP_PRESENCE_POLL_MS_DEFAULT <= PRESENCE_SENSOR_GAP_MS / 2 &&
                    PRESENCE_AWAY_MS_DEFAULT >= 2 * PRESENCE_SENSOR_GAP_MS,
-               "the default times must pass presence_sensor_times_ok()");
+               "the default times must pass app_presence_start()");
 
 /** Written by app_presence_start() before the task exists, then only read by the task. */
 static app_presence_config_t settings;
