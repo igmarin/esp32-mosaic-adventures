@@ -44,18 +44,18 @@ typedef struct {
 
 /** The fake GSP: what was asked of it and what it should answer. */
 static struct {
-    values_t screen;              /**< Last value each setter accepted; empty before the first. */
-    int calls[SETTERS];           /**< Calls of each setter since the last forget(). */
+    values_t screen;               /**< Last value each setter accepted; empty before the first. */
+    int calls[SETTERS];            /**< Calls of each setter since the last forget(). */
     esp_gsp_err_t errors[SETTERS]; /**< What each setter answers; other than ESP_GSP_OK, nothing is accepted. */
-    esp_gsp_timer_cb_t tick;      /**< Callback of the live timer, or NULL. */
-    void *tick_ctx;               /**< Context of the live timer. */
-    uint32_t period_ms;           /**< Period of the live timer. */
-    bool create_fails;            /**< esp_gsp_timer_create() returns NULL. */
-    bool delete_fails;            /**< esp_gsp_timer_delete() fails. */
-    esp_gsp_event_cb_t on_event;  /**< Registered event callback, or NULL. */
-    void *event_ctx;              /**< Context of the event callback. */
-    esp_gsp_err_t register_error; /**< What esp_gsp_on_event() answers. */
-    int registrations;            /**< Calls of esp_gsp_on_event(). */
+    esp_gsp_timer_cb_t tick;       /**< Callback of the live timer, or NULL. */
+    void *tick_ctx;                /**< Context of the live timer. */
+    uint32_t period_ms;            /**< Period of the live timer. */
+    bool create_fails;             /**< esp_gsp_timer_create() returns NULL. */
+    bool delete_fails;             /**< esp_gsp_timer_delete() fails. */
+    esp_gsp_event_cb_t on_event;   /**< Registered event callback, or NULL. */
+    void *event_ctx;               /**< Context of the event callback. */
+    esp_gsp_err_t register_error;  /**< What esp_gsp_on_event() answers. */
+    int registrations;             /**< Calls of esp_gsp_on_event(). */
 } fake;
 
 static int ui_token;
