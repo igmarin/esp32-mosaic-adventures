@@ -24,6 +24,7 @@ typedef struct {
     size_t samples;                            /**< Sample counter of the generated signal. */
     size_t chunk;                              /**< Bytes per commit; 0 means all that fits. */
     uint32_t gap_seen;                         /**< Sum of the gaps the commits reported. */
+    uint32_t muted_seen;                       /**< Sum of the muted counts the commits reported. */
 } fixture_t;
 
 /** The fixture under test; static because it is too large for a stack. */
@@ -57,8 +58,9 @@ static const float *send(const window_block_t *block)
         sent += n;
         const window_step_t step = window_assembler_commit(&f.assembler, n);
         /* Only the commit that completes the block may report anything. */
-        CHECK(sent == sizeof *block || (step.gap == 0 && step.window == NULL));
+        CHECK(sent == sizeof *block || (step.gap == 0 && step.muted == 0 && step.window == NULL));
         f.gap_seen += step.gap;
+        f.muted_seen += step.muted;
         window = step.window;
     }
     return window;
@@ -177,6 +179,22 @@ static void test_partial_blocks(void)
     }
 }
 
+/** The count of blocks left out on purpose comes out with the gap, however the bytes are split. */
+static void test_muted_count(void)
+{
+    static const size_t chunks[] = {0, 1, 7};
+    for (size_t c = 0; c < sizeof chunks / sizeof chunks[0]; c++) {
+        start(chunks[c]);
+        window_block_t block = level_block(0x00050004u, 0);
+        block.muted = 0x00030002u;
+        CHECK(send(&block) == NULL);
+        CHECK(f.gap_seen == 0x00050004u && f.muted_seen == 0x00030002u);
+        block = level_block(0, 0);
+        (void)send(&block);
+        CHECK(f.muted_seen == 0x00030002u); /* Reported once. */
+    }
+}
+
 /** An empty receive changes nothing, and a block that never completes gives no window. */
 static void test_incomplete_block(void)
 {
@@ -201,6 +219,7 @@ int main(void)
     test_gap_during_restart();
     test_partial_blocks();
     test_incomplete_block();
+    test_muted_count();
     app_pitch_destroy(f.pitch);
     app_pitch_destroy(f.reference);
     puts("test_window: all passed");
