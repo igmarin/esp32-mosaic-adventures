@@ -160,7 +160,7 @@ class TunerSceneTest(unittest.TestCase):
                 self.assertEqual(missing, set(), f"add them to the font_charset of {name}")
 
     def test_marker_scale_matches_the_constants(self):
-        """The marker's center runs from one end of the scale to the other, with 0 cents on the middle tick."""
+        """The marker's range, the track and the five ticks match the header's marker positions."""
         header = SCREEN_H.read_text(encoding="utf-8")
         low, center, high = (
             int(re.search(rf"#define TUNER_SCREEN_MARKER_X_{name} (\d+)", header).group(1))
@@ -168,12 +168,20 @@ class TunerSceneTest(unittest.TestCase):
         )
         objects = scene()["objects"]
         marker = next(item for item in objects if item.get("name") == "marker")
+        self.assertEqual(marker["x"], {"default": center, "min": low, "max": high})
         half = marker["w"] // 2
         bars = [item for item in objects if item["type"] == "container" and item is not marker]
         track = max(bars, key=lambda item: item["w"])
-        middle = max(bars, key=lambda item: item["h"])
         self.assertEqual((track["x"], track["x"] + track["w"]), (low + half, high + half))
-        self.assertEqual(middle["x"] + middle["w"] // 2, center + half)
+        ticks = sorted((item for item in bars if item is not track), key=lambda item: item["x"])
+        self.assertEqual(len(ticks), 5)
+        # The end ticks are flush with the track's ends; the inner three are centered on their offsets.
+        self.assertEqual((ticks[0]["x"], ticks[-1]["x"] + ticks[-1]["w"]), (low + half, high + half))
+        self.assertEqual(
+            [tick["x"] + tick["w"] // 2 for tick in ticks[1:-1]],
+            [x + half for x in ((low + center) // 2, center, (center + high) // 2)],
+        )
+        self.assertIs(max(ticks, key=lambda item: item["h"]), ticks[2], "0 cents has the tallest tick")
 
     def test_text_colors_are_readable(self):
         """Every label is at least 4.5:1 on the background."""
