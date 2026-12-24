@@ -29,12 +29,11 @@ CFLAGS += -Wdocumentation
 endif
 LDLIBS := -lm
 
-# One folder per compiler, so a run with another CC compiles everything again.
+# One folder per compiler name (the last word of CC), so make test with gcc does not reuse clang's binaries.
 BUILD := build/$(notdir $(lastword $(CC)))
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 # Every test is rebuilt when a header or these rules change.
-DEPS := $(wildcard *.h stubs/*.h $(SHARED_STUBS)/*.h ../components/*/include/*.h ../components/*/private_include/*.h) \
-	$(MAKEFILE_LIST)
+DEPS := $(wildcard *.h stubs/*.h $(SHARED_STUBS)/*.h) $(shell find ../components -name '*.h') $(MAKEFILE_LIST)
 
 # Coverage uses clang source-based coverage. COV_CC, LLVM_PROFDATA and LLVM_COV must
 # come from the same LLVM release. On macOS, Apple clang pairs with Xcode's tools.
