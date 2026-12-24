@@ -173,6 +173,38 @@ static void test_failed_start(void)
     }
 }
 
+/**
+ * A failed start whose stop fails too: both are reported, the start first, and the stop is retried.
+ * `reported` holds the last error, so the two get different codes.
+ */
+static void test_failed_start_and_stop(void)
+{
+    /* The motor does not start: capture stays muted until a retry of the stop works. */
+    start(START_US);
+    fake.on_err = FAKE_ERR;
+    fake.off_err = FAKE_ERR + 1;
+    CHECK(!motor_mute_buzz(&motor));
+    CHECK(fake.start_failures == 1 && fake.stop_failures == 1 && fake.reported == FAKE_ERR + 1);
+    CHECK(fake.offs == 1 && fake.timers == 1 && fake.delay_us == MOTOR_MUTE_PULSE_US);
+    CHECK(motor_mute_drops(&motor, MUCH_LATER_US));
+    CHECK(!motor_mute_buzz(&motor));
+    CHECK(fake.ons == 1);
+
+    fake.off_err = 0;
+    fake.now += MOTOR_MUTE_PULSE_US;
+    motor_mute_stop(&motor);
+    CHECK(muted_until(START_US + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US));
+
+    /* No timer for the stop or its retry: capture resumes after the tail although the motor runs on. */
+    start(START_US);
+    fake.timer_err = FAKE_ERR;
+    fake.off_err = FAKE_ERR + 1;
+    CHECK(!motor_mute_buzz(&motor));
+    CHECK(fake.start_failures == 1 && fake.stop_failures == 1 && fake.reported == FAKE_ERR + 1);
+    CHECK(fake.on && fake.offs == 1 && fake.timers == 2);
+    CHECK(muted_until(START_US + MOTOR_MUTE_TAIL_US));
+}
+
 /** A stop that fails is retried one pulse later, muted and with no other buzz until it works. */
 static void test_failed_stop_is_retried(void)
 {
@@ -314,6 +346,7 @@ int main(void)
     test_read_during_pulse();
     test_late_stop();
     test_failed_start();
+    test_failed_start_and_stop();
     test_failed_stop_is_retried();
     test_failed_retry_scheduling();
     test_timer_may_fire_at_once();
