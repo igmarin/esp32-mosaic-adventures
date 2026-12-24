@@ -39,6 +39,10 @@ static const char *TAG = "tuner";
 #define CLEAR_PERIOD_MS 64
 /** Readings after which each task logs its stack high-water mark once. */
 #define STACK_REPORT_READINGS 100
+_Static_assert(BSP_AUDIO_DEFAULT_SAMPLE_RATE == 6 * APP_PITCH_RATE_HZ && BSP_AUDIO_DEFAULT_BITS_PER_SAMPLE == 16 &&
+                   BSP_AUDIO_DEFAULT_CHANNELS == 2,
+               "window_assembler reads 48 kHz, 16-bit stereo");
+
 /** Capture stack in bytes: small locals, the buffer is on the heap. */
 #define CAPTURE_STACK_BYTES 4096
 /** Audio stack in bytes: small locals, but logging floats needs room. */
