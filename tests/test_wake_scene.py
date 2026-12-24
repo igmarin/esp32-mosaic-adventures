@@ -35,15 +35,15 @@ def objects():
     return {item["name"]: item for item in scene["objects"]}
 
 
-def screen_source():
-    """Return wake_screen.c without its comments and #include lines."""
-    source = SCREEN_C.read_text(encoding="utf-8")
+def code(path):
+    """Return a C file without its comments and #include lines."""
+    source = path.read_text(encoding="utf-8")
     return re.sub(r"/\*.*?\*/|//[^\n]*|#include[^\n]*", "", source, flags=re.DOTALL)
 
 
 def label_texts():
     """Return the string literals of wake_screen.c for each label."""
-    source = screen_source()
+    source = code(SCREEN_C)
     return {
         label: [text for part in re.findall(pattern, source) for text in re.findall(STRING, part)]
         for label, pattern in TEXT_SOURCES.items()
@@ -72,10 +72,17 @@ class WakeSceneTest(unittest.TestCase):
                 self.assertTrue(found)
         self.assertEqual(
             Counter(text for found in texts.values() for text in found),
-            Counter(re.findall(STRING, screen_source())),
+            Counter(re.findall(STRING, code(SCREEN_C))),
         )
         labels = {name for name, item in objects().items() if item["type"] == "label"}
         self.assertEqual(set(texts), labels)
+
+    def test_header_defines_no_text(self):
+        """A text defined in wake_screen.h would be on screen without its characters being checked."""
+        header = code(SCREEN_H).replace("\\\n", " ")
+        defines = re.findall(r"^[ \t]*#[ \t]*define\b.*", header, flags=re.MULTILINE)
+        self.assertTrue(defines)
+        self.assertEqual([define for define in defines if '"' in define], [])
 
     def test_charsets_hold_every_text(self):
         """Each label's font_charset has every character the label can show."""
