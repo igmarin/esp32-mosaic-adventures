@@ -73,7 +73,7 @@ typedef struct {
  *
  * @param assembler Instance to initialize. Must not be NULL.
  * @param pitch     Detector used to decimate; its filter history belongs to this stream from here on.
- *                  Must not be NULL, and must outlive the assembler.
+ *                  Must be freshly created (silent history), not NULL, and must outlive the assembler.
  */
 void window_assembler_init(window_assembler_t *assembler, app_pitch_t *pitch);
 
