@@ -44,7 +44,7 @@ typedef struct {
     float recent[3]; /**< Last readings in Hz, oldest first; only the first `count` are valid. */
     int count;       /**< Readings stored, 0..3. */
     int misses;      /**< Consecutive updates without a detection, saturating at 4. */
-    int last_midi;   /**< MIDI number of the last shown note, -1 before the first one. */
+    int last_midi;   /**< MIDI number of the note of the last full median of three readings, -1 before the first one. */
     bool armed;      /**< true when the next in-tune reading may vibrate. */
 } tuner_model_t;
 
@@ -59,11 +59,11 @@ void tuner_model_init(tuner_model_t *model);
  * Feed one analysis result and get the view to show.
  *
  * The note shown is the median of the last three readings, so one wrong reading does
- * not flicker. Up to three missed updates in a row keep the last note on screen; the
- * fourth clears it. Vibration fires once when the shown note first gets within 3 cents,
- * and again only after the note changes or the offset passes 6 cents; silence alone does
- * not re-arm it. Only a full median of three readings can vibrate or re-arm, so after
- * silence the first two readings never do.
+ * not flicker; until three readings exist, the newest one is shown. Up to three missed
+ * updates in a row keep the last note on screen; the fourth clears it. Vibration fires once
+ * when the shown note first gets within 3 cents, and again only after the note changes or the
+ * offset passes 6 cents; silence alone does not re-arm it. Only a full median of three
+ * readings can vibrate or re-arm, so after silence the first two readings never do.
  *
  * @param model    Instance from tuner_model_init(); updated.
  * @param detected Whether app_pitch_detect() found a note in this window.
