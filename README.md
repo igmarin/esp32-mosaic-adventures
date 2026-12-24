@@ -85,9 +85,10 @@ make coverage
   undefined-behavior sanitizer report fails the test, and clang also checks Doxygen comments.
 - Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It leaves out the
   component sources that need ESP-IDF or GSP and includes the shared rules in
-  [`tests/unit.mk`](tests/unit.mk). Every other `.c` file directly in a component folder is
-  measured, and a left-out screen controller is too when listed in `CONTROLLER_SRCS`. Each
-  compiler builds into its own folder under `tests/build/`.
+  [`tests/unit.mk`](tests/unit.mk). Every other `.c` file under `components/`, subfolders too,
+  is measured, and a left-out screen controller is too when listed in `CONTROLLER_SRCS`.
+  `coverage` fails if a source to be measured is in no test binary. `make test` builds into a
+  folder named after `CC`, under the app's `tests/build/`.
 - The minimum is `COVERAGE_MIN` in each app's `tests/Makefile`. It only goes up.
 - Coverage uses `xcrun llvm-cov` on macOS, and `clang`, `llvm-profdata` and `llvm-cov`
   elsewhere. Override with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV` from one LLVM release.

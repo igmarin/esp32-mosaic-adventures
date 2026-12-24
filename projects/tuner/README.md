@@ -113,5 +113,5 @@ from below while the readings were logged.
 ## Tests
 
 `make -C projects/tuner/tests` runs the C tests, including the screen controller against a fake
-GSP: [`tests/c/stubs/esp_gsp.h`](../../tests/c/stubs/esp_gsp.h), shared by the apps, and the
-tuner's setters in `tests/stubs/`. See [Checks](../../README.md#checks).
+GSP: [`tests/c/stubs/esp_gsp.h`](../../tests/c/stubs/esp_gsp.h) and the tuner's setters in
+`tests/stubs/`. See [Checks](../../README.md#checks).
