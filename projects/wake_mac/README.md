@@ -5,10 +5,17 @@ motion sensor and presses one key that types nothing. I still unlock the Mac mys
 [design](../../docs/superpowers/specs/2026-12-22-wake-mac-design.md) has the goals, the limits
 and the risks.
 
-**State:** the app shows its name and "Nothing is sent yet". It
-[reads the motion sensor](components/app_presence/README.md) and logs its changes, but the screen
-does not show them yet, and it does not use Bluetooth or send any key. The sensor reading has not
-been checked on the board, and its times are provisional until the sensor is measured.
+**State:** the app has its status screen and
+[reads the motion sensor](components/app_presence/README.md), but the two are not connected yet:
+the sensor only logs its changes, and on the board the screen shows "Not paired" and "No sensor".
+It does not use Bluetooth or send any key. The sensor reading has not been checked on the board,
+and its times are provisional until the sensor is measured. The simulator shows the other screen
+states with scripted values.
+
+The screen says whether the Mac is connected, whether you are there and how long ago the last
+wake key was sent, and it has a pause button. While away it turns black with dim text, so it
+should not light a dark room (not checked on the board); see
+[app_wake](components/app_wake/README.md#dimming-while-away).
 
 | Still to do | Issue |
 |---|---|
@@ -16,7 +23,7 @@ been checked on the board, and its times are provisional until the sensor is mea
 | Measure the motion sensor | [#27](https://github.com/igmarin/esp32-mosaic-adventures/issues/27) |
 | Check the motion sensor reading on the board | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
-| Status screen with pause | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
+| Owner's approval of the status screen and its check on the board | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
 | Connect the parts | [#32](https://github.com/igmarin/esp32-mosaic-adventures/issues/32) |
 
 ## Commands
@@ -40,8 +47,9 @@ UART or USB Serial/JTAG; the [tuner README](../tuner/README.md) shows how to bui
 ## Parts
 
 - `main`: device startup only. It connects the parts.
-- `components/app_wake`: the screen. The plain C `wake_screen` has its texts, `app_wake.c` draws
-  them, `ui/main.json` is the scene and `host/` runs it in the simulator.
+- `components/app_wake`: the screen. The plain C `wake_screen` has its texts and colors,
+  `app_wake.c` draws them and handles the buttons, `ui/main.json` is the scene and `host/` runs
+  it in the simulator.
 - `components/app_display`: BSP-to-GSP display and optional touch.
 - `components/app_presence`: reads the Interaction module's motion sensor. The plain C
   `presence_model` and `presence_sensor` decide away, arrival, present and no sensor.

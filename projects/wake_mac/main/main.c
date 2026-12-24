@@ -60,7 +60,8 @@ void app_main(void)
         ESP_LOGE(TAG, "Screen mirror not attached (0x%x); Recovery RPC remains active", attach_err);
         return;
     }
-    const esp_gsp_err_t screen_err = app_wake_start(application.ui);
+    /* The sensor's readings and Bluetooth do not reach the screen yet: it starts as not paired with no sensor. */
+    const esp_gsp_err_t screen_err = app_wake_start(application.ui, NULL, NULL);
     if (screen_err != ESP_GSP_OK) {
         ESP_LOGE(TAG, "Screen not drawn (%d); Recovery RPC remains active", (int)screen_err);
         return;

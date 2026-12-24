@@ -3,3 +3,5 @@
 # CONFIG_ESP_IRIS_OTA is not set
 CONFIG_ESP_IRIS_USB_PRODUCT="ESP-Iris Mosaico wake_mac"
 CONFIG_ESP_IRIS_HEALTH_TIMEOUT_MS=45000
+# One full redraw of the status screen is over 20 GSP commands; the default queue holds 24.
+CONFIG_ESP_GSP_QUEUE_DEPTH=64
