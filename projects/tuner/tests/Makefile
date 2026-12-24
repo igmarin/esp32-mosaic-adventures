@@ -12,10 +12,11 @@ endif
 LDLIBS := -lm
 
 # Module sources, headers and include directories under test.
-MODULE_SRCS := ../components/app_pitch/app_pitch.c ../components/app_tuner/tuner_model.c \
-	../components/app_tuner/tuner_screen.c
-MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_pitch/private_include/app_pitch_peak.h \
-	../components/app_tuner/include/tuner_model.h ../components/app_tuner/include/tuner_screen.h
+MODULE_SRCS := ../components/app_pitch/app_pitch.c ../components/app_pitch/window_assembler.c \
+	../components/app_tuner/tuner_model.c ../components/app_tuner/tuner_screen.c
+MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_pitch/include/window_assembler.h \
+	../components/app_pitch/private_include/app_pitch_peak.h ../components/app_tuner/include/tuner_model.h \
+	../components/app_tuner/include/tuner_screen.h
 MODULE_INCLUDES := -I../components/app_pitch/include -I../components/app_pitch/private_include \
 	-I../components/app_tuner/include
 
@@ -26,7 +27,7 @@ TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 # come from the same LLVM release. On macOS, Apple clang pairs with Xcode's tools.
 # COVERAGE_MIN is the minimum line coverage of MODULE_SRCS, in percent. It only goes
 # up: raise it when coverage rises, never lower it to make a change pass.
-COVERAGE_MIN := 98
+COVERAGE_MIN := 99
 # Not CC: coverage needs clang even when the plain tests build with gcc.
 COV_CC ?= clang
 ifneq ($(shell command -v xcrun 2>/dev/null),)

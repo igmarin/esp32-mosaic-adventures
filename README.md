@@ -27,7 +27,8 @@ Power the board off before inserting or removing a module.
 | `AGENTS.md` | Rules for working in this repository, for people and coding agents (`CLAUDE.md` points to it) |
 | `docs/superpowers/` | Design documents (`specs/`) and implementation plans (`plans/`) |
 | `scripts/ocr-review.sh` | Optional local code review; its header lists what it needs |
-| `tests/` | Python unit tests for `mosaico.py` |
+| `tests/` | Python unit tests for `mosaico.py` and `scripts/ci_firmware.py` |
+| `scripts/ci_firmware.py` | The firmware build and simulator checks that CI runs |
 | `Makefile` | `make lint`, `make format`, `make test` and `make coverage` |
 | `requirements-dev.txt` | Pinned linter versions |
 | `.github/workflows/` | GitHub Actions workflows, including the CI checks |
@@ -109,12 +110,34 @@ malformed ones when the unit tests build with clang.
 `make test` and `make coverage` run the unit tests of every app under `projects/`; an app
 without `tests/Makefile` makes them fail.
 
+A second CI job builds the firmware and runs the simulator. To run the same two steps,
+initialize both submodules and activate ESP-IDF as in [Setup](#setup):
+
+```sh
+python3 scripts/ci_firmware.py build   # every app under projects/, for esp32s31
+python3 scripts/ci_firmware.py sim     # 15 s headless run of every app with a host backend
+```
+
+`build` fails on a build error, or on a compiler warning from an app's `main/` or
+`components/`. An incremental build does not repeat the warnings of files it did not
+recompile, so delete the app's `build/` folder for the same answer as CI. `sim` needs a
+build first, and fails unless the host backend prints `last_error=` and every value is `0`.
+The simulator does not run `main.c`.
+
+CI also fails if the build rewrites an app's `dependencies.lock`, or creates one that was not
+committed.
+
+CI installs the ESP-IDF revision in [Setup](#setup) and caches it. When that revision changes,
+change `IDF_REVISION` in `.github/workflows/ci.yml` too; `make test` fails if they differ. A
+published container is not used: none has that revision, and with `espressif/idf:v6.2-beta1`
+the tuner's bootloader is too large for its partition table.
+
 `make coverage` prints the line coverage of each app's plain C modules (`MODULE_SRCS` in its
-`tests/Makefile`) and fails if it is below `COVERAGE_MIN` in that file, now 98% for both apps.
-The minimum only goes up: when coverage rises, raise it; never lower it to make a change pass.
-On macOS the target uses `xcrun llvm-cov`; elsewhere it uses `clang`, `llvm-profdata` and
-`llvm-cov` from `PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV`, all from
-the same LLVM release.
+`tests/Makefile`) and fails if it is below `COVERAGE_MIN` in that file, now 99% for the tuner
+and 98% for `wake_mac`. The minimum only goes up: when coverage rises, raise it; never lower it
+to make a change pass. On macOS the target uses `xcrun llvm-cov`; elsewhere it uses `clang`,
+`llvm-profdata` and `llvm-cov` from `PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and
+`LLVM_COV`, all from the same LLVM release.
 
 ## If the board does not start
 
