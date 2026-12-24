@@ -58,3 +58,78 @@ jobs:
 
       - name: Coverage
         run: make coverage
+
+  firmware:
+    name: Firmware build and simulator
+    # Fixed, not ubuntu-latest: the cached Python environment of ESP-IDF depends on this image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # The ESP-IDF revision in README.md; a test keeps the two equal. No published
+      # espressif/idf image has it, and the tuner's bootloader does not fit with v6.2-beta1.
+      IDF_REVISION: 7b9cc1ac79f865983f59bb8ff3ff43eb74ff1dbe
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the submodules
+        run: git submodule update --init
+
+      - name: Set the ESP-IDF path
+        run: echo "IDF_PATH=$HOME/esp/esp-idf" >> "$GITHUB_ENV"
+
+      # Restored and saved in separate steps, so a failing build does not throw the install away.
+      - name: Restore ESP-IDF
+        id: idf
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/esp/esp-idf
+            ~/.espressif
+          key: esp-idf-ubuntu-24.04-esp32s31-${{ env.IDF_REVISION }}
+
+      - name: Install ESP-IDF
+        if: steps.idf.outputs.cache-hit != 'true'
+        run: |
+          git init "$IDF_PATH"
+          # ESP-IDF's submodule URLs are relative to its origin, so the remote has to exist.
+          git -C "$IDF_PATH" remote add origin https://github.com/espressif/esp-idf.git
+          git -C "$IDF_PATH" fetch --depth 1 origin "$IDF_REVISION"
+          git -C "$IDF_PATH" checkout FETCH_HEAD
+          git -C "$IDF_PATH" submodule update --init --recursive --depth 1
+          "$IDF_PATH/install.sh" esp32s31
+          rm -rf "$HOME/.espressif/dist"
+
+      - name: Save ESP-IDF
+        if: steps.idf.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/esp/esp-idf
+            ~/.espressif
+          key: ${{ steps.idf.outputs.cache-primary-key }}
+
+      - name: Cache the managed components
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: projects/*/managed_components
+          key: managed-components-${{ hashFiles('projects/*/dependencies.lock', 'projects/*/main/idf_component.yml', 'projects/*/components/*/idf_component.yml') }}
+
+      - name: Build every app for the board
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 scripts/ci_firmware.py build
+
+      # git diff alone skips untracked files, so a new app without a committed lock would pass.
+      - name: Check that the build used the locked components
+        run: |
+          git add --intent-to-add -- 'projects/*/dependencies.lock'
+          git diff --exit-code -- 'projects/*/dependencies.lock'
+
+      # It does not run main.c, so it does not replace the build above.
+      - name: Simulator smoke test
+        run: |
+          . "$IDF_PATH/export.sh"
+          python3 scripts/ci_firmware.py sim
