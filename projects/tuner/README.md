@@ -1,109 +1,63 @@
 # ESP-Mosaico tuner
 
-A chromatic guitar and bass tuner, created with `python mosaico.py project init tuner`.
-The same GSP scene and portable C UI run on PC and ESP-Mosaico.
+A chromatic tuner for guitar and bass. It listens with the board's microphone, shows the note,
+octave and cents, and buzzes once when the note comes in tune (within 3 cents). It reads 27 Hz
+to about 1230 Hz. It uses no Wi-Fi or accounts, and it stores no audio or configuration.
 
+[How audio becomes a note on screen](main/README.md#audio-to-screen).
+
+## Run it
+
+Do the [setup](../../README.md#setup) first. The first command below is needed once: it fetches
+`managed_components`, which the simulator needs. `system-update` builds and installs.
 From the workspace root:
 
 ```sh
-python mosaico.py project sim --project projects/tuner --interactive
-python mosaico.py recover
-python mosaico.py iris system-update --project projects/tuner
+(cd projects/tuner && . ~/esp/esp-idf/export.sh && idf.py reconfigure)
+python3 mosaico.py project sim --project projects/tuner --interactive
+python3 mosaico.py iris system-update --project projects/tuner
+python3 mosaico.py iris logs --project projects/tuner --timeout 30
 ```
 
-Run `recover` before the first install on a blank or unverified device.
-Use `system-update` for new apps or changed resources/layouts. Use `app-update`
-only for code changes with an identical full partition table and resources.
+Only on a blank or unverified board, before the first install:
 
-To add an Iris UART link, run from the generated project directory with ESP-IDF
-activated:
+```sh
+python3 mosaico.py recover --project projects/tuner
+```
+
+| Command | Use it |
+|---|---|
+| `recover` | Before the first install on a blank or unverified board |
+| `iris system-update` | For a new app, or changed resources or partitions |
+| `iris app-update` | For code changes only, with identical partition table and resources |
+
+Read the [board rules](../../AGENTS.md#board) before you install.
+
+### Optional UART or USB Serial/JTAG link
+
+In `projects/tuner`, with ESP-IDF activated:
 
 ```sh
 idf.py -B build-uart -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.application.defaults;sdkconfig.uart.defaults" build
 ```
 
-For USB Serial/JTAG, replace `uart` with `usj` in the build directory and overlay
-filename. These optional overlays retain the default transports. UART uses the
-UART0 console pins at 115200 baud. Separate build directories keep each generated
-`sdkconfig` independent; changing defaults does not override an existing config.
+For USB Serial/JTAG, replace `uart` with `usj` in both places. The default transports stay on.
+UART uses the UART0 console pins at 115200 baud. Each build folder keeps its own `sdkconfig`,
+and changing the defaults does not change an existing one.
 
-Application components:
+## Parts
 
-- `components/app_tuner`: the chromatic tuner screen: the plain C `tuner_model` that turns
-  a frequency into a note, octave and cents, the plain C `tuner_screen` that turns that into
-  label texts and the marker position, and the GSP controller (`app_tuner.c`). There is no
-  instrument choice; a help line lists the standard guitar and bass tunings.
-- `components/app_pitch`: plain C decimation, assembly of the analysis window from
-  capture blocks, which blocks to leave out while the motor vibrates, and pitch detection.
-- `components/app_display`: BSP-to-GSP display and optional touch policy.
-- `main`: device startup, audio tasks, the vibration motor and dependency composition. The
-  tuner buzzes once when a note comes in tune (see `main/README.md`).
-- `components/app_tuner/host`: desktop adapter and its separate CMake build,
-  reusing the same controller and model with scripted readings instead of the
-  microphone; excluded from the ESP32 build.
-- `components/app_tuner/ui/main.json`: authored scene; generated bindings and bundles stay in the build.
+| Part | Job |
+|---|---|
+| [`main`](main/README.md) | Startup, audio tasks, vibration motor |
+| [`app_pitch`](components/app_pitch/README.md) | Finds the pitch in the audio |
+| [`app_tuner`](components/app_tuner/README.md) | Note rules, screen and simulator |
+| [`app_display`](components/app_display/README.md) | Display and optional touch |
 
-`project sim` discovers a unique scene under `components/*/ui/main.json` (or the
-older root `ui/main.json`). With multiple scenes, select one using `--scene PATH`,
-relative to the project. This previews only that scene; omit `--scene` to run the
-PC backend and its compiled application behavior.
-
-Dependency direction is `main -> app_tuner -> ESP-GSP`, `main -> app_pitch`,
-and `main -> app_display -> BSP/ESP-GSP`. No application component depends on
-`main` or on its sibling. Public headers live in `include/`; private state stays
-in implementation files. Each component README includes its contract and usage.
-
-The tuner uses no Wi-Fi, accounts or stored configuration.
-[`AGENTS.md`](AGENTS.md) carries the project conventions.
-
-When adding behavior, keep `main` as a composition root. Add cohesive `app_*`
-components only for independent responsibilities, declare public/private CMake
-dependencies explicitly, and keep the graph acyclic. Avoid cross-module globals;
-pass handles, context and value snapshots. Document every public symbol with a
-Doxygen `/** */` comment that states its purpose, parameters, preconditions (such as
-NULL) and results. Put the component-wide ownership, lifecycle, threading and timeout
-contracts in the component README; document units and ranges beside fields.
-Third-party dependencies retain upstream names. Pins and workspace overrides live
-in `main/idf_component.yml` and the root CMake configuration. Apply local patches
-in a dedicated dependency checkout and select it with `override_path`; never edit
-`managed_components/` in place.
-
-Projects created with older templates may need to register their local Iris
-checkout explicitly so ESP-IDF trusts its `idf.py` extension. Before
-`include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/mosaico_idf_project.cmake")`, add:
-
-```cmake
-set(MOSAICO_ESP_IRIS_ROOT "${MOSAICO_UTILS_ROOT}/ESP-Iris")
-list(APPEND EXTRA_COMPONENT_DIRS "${MOSAICO_ESP_IRIS_ROOT}/components/esp_iris")
-```
-
-For a separate Iris checkout, set `MOSAICO_ESP_IRIS_ROOT` to its actual path,
-matching `main/idf_component.yml`. Then run `idf.py reconfigure` in the activated
-ESP-IDF environment and retry `mosaico.py iris system-update` from the workspace.
-
-Architecture and API semantics require code review; formatter/static-analysis
-success alone does not establish those contracts.
-
-## Unit tests and coverage
-
-`tests/` holds host unit tests for the plain C modules `app_pitch`, `window_assembler`,
-`motor_mute`, `tuner_model` and `tuner_screen`, and for the screen controller `app_tuner`
-against the fake GSP in `tests/stubs/`; they need no board and no ESP-IDF. CI runs them on
-every pull request with clang and gcc. The workspace's Python tests also check the screen's
-glyph tables and text contrast against `ui/main.json`. From the workspace root:
-
-```sh
-make test                          # Python tests, then these tests with cc
-make -C projects/tuner/tests CC=gcc
-make coverage                      # clang coverage of the five modules and the controller
-```
-
-The tests build with AddressSanitizer and UndefinedBehaviorSanitizer; with clang
-they also check Doxygen comments with `-Wdocumentation`. `make coverage` prints the
-`llvm-cov` report for those six files (test files excluded) and fails if line
-coverage is below `COVERAGE_MIN` in `tests/Makefile`, now 99%. The minimum only
-goes up. On macOS it uses `xcrun llvm-cov`; set `COV_CC`, `LLVM_PROFDATA` and
-`LLVM_COV` to use another LLVM release.
+`main` uses the three components. They do not use each other or `main`. Dependency pins are in
+`main/idf_component.yml` and `CMakeLists.txt`. To patch a dependency, use a separate checkout
+and `override_path`; never edit `managed_components/`. Storage and portability rules are in
+[AGENTS.md](AGENTS.md).
 
 ## Microphone check
 
@@ -132,7 +86,7 @@ from below while the readings were logged.
 - In silence the room also gives short bursts (0.5 to 1.5 s) read at 51 to 59 Hz,
   RMS 0.006 to 0.034, clarity 0.81 to 0.92. They are not a steady mains hum: the
   frequency wanders. Since #9, readings below 70 Hz need RMS 0.012 and clarity 0.90
-  (clarity not required from RMS 0.05 up), which on the logs rejected 71 of 72 such
+  (from RMS 0.05 up only the usual 0.8 clarity applies), which on the logs rejected 71 of 72 such
   readings and kept 365 of 381 bass readings. On the board, 15 minutes without playing
   gave no reading below 70 Hz.
 - With the readings on the screen (#6), the open bass strings E1, A1, D2 and G2 show the
@@ -140,4 +94,23 @@ from below while the readings were logged.
   stayed for only about 0.3 to 0.5 s. On E1 and A1 the rule for low notes rejects much of
   the decay: it kept 9 of 28 readings with clarity 0.80 or more (#10).
 - The guitar strings have not been logged with the readings on the screen yet.
-- Open issues: occasional octave errors.
+- Later, on 2026-12-23, over about 77 s with nothing heard near the board, 29 of 1073 readings
+  were accepted as notes. 23 were A1 at 54 to 56 Hz (RMS 0.026 to 0.036, clarity 0.90 to
+  0.96), which pass the low-note rule. This used an extra-log build from an unmerged local
+  branch.
+
+## Known issues
+
+- [#8](https://github.com/igmarin/esp32-mosaic-adventures/issues/8): some strings read in the
+  wrong octave.
+- [#10](https://github.com/igmarin/esp32-mosaic-adventures/issues/10): guitar low E and quiet
+  bass notes show only briefly.
+- [#21](https://github.com/igmarin/esp32-mosaic-adventures/issues/21): short false notes with
+  nothing playing. They can also buzz the motor.
+- [#7](https://github.com/igmarin/esp32-mosaic-adventures/issues/7): the buzz has happened on
+  the board, but its acceptance check is pending.
+
+## Tests
+
+`make -C projects/tuner/tests` runs the C tests, including the screen controller against a fake
+GSP in `tests/stubs/`. See [Checks](../../README.md#checks).
