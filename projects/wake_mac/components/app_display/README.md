@@ -12,5 +12,6 @@ The panel needs `render_alignment.x_pixels = 4` and `width_pixels = 4`; keep bot
 check text updates on the physical panel: the simulator and Iris screenshots cannot prove
 alignment.
 
-The code matches the tuner's. Its [README](../../../tuner/components/app_display/README.md) has
-the full contract: ownership, timing and errors.
+The code matches the tuner's, and `make test` checks it. Its
+[README](../../../tuner/components/app_display/README.md) has the full contract: ownership,
+timing and errors.
