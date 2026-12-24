@@ -26,7 +26,7 @@
 /** Marker x in px at 0 cents, also used in silence. */
 #define TUNER_SCREEN_MARKER_X_CENTER 232
 
-/* Colors as 0xRRGGBB. The three distance colors are at least 4.5:1 against the #0E1116 background. */
+/* Colors as 0xRRGGBB. All four are at least 4.5:1 against the #0E1116 background. */
 /** Note, octave and hint within 3 cents. */
 #define TUNER_SCREEN_COLOR_IN_TUNE 0x2FD16B
 /** Note, octave and hint 4 to 25 cents off, the first quarter of the scale either way. */
@@ -34,7 +34,7 @@
 /** Note, octave and hint 26 to 50 cents off, the second quarter of the scale either way. */
 #define TUNER_SCREEN_COLOR_FAR 0xFF5C5C
 /** "Play a string" in silence. */
-#define TUNER_SCREEN_COLOR_IDLE 0x6B7380
+#define TUNER_SCREEN_COLOR_IDLE 0x7D8593
 
 /** Gap in px between the right edge of the note's ink and the left edge of the octave digit's ink. */
 #define TUNER_SCREEN_OCTAVE_GAP 8

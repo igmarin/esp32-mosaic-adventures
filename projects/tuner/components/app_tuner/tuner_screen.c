@@ -19,23 +19,26 @@
 /** Largest offset in cents, either way, drawn in TUNER_SCREEN_COLOR_NEAR: the scale's first quarter. */
 #define NEAR_CENTS 25
 
-/** Horizontal ink extents of one glyph in px, from the pen position, rounded from the font's glyf table. */
+/**
+ * Horizontal ink extents of one glyph in px, from the pen position, as drawn. The three tables
+ * below come from the font; tests/test_tuner_scene.py checks them and prints new rows.
+ */
 typedef struct {
-    int left;    /**< Left edge of the ink (xMin). */
-    int right;   /**< Right edge of the ink (xMax). */
+    int left;    /**< Left edge of the ink (xMin, rounded down). */
+    int right;   /**< Right edge of the ink (xMax, rounded up). */
     int advance; /**< Pen advance to the next glyph. */
 } glyph_t;
 
 /** DejaVu Sans Bold at 120 px (the note label), letters 'A'..'G'. */
 static const glyph_t LETTER[7] = {
-    {1, 92, 93}, {11, 83, 92}, {6, 80, 88}, {11, 93, 100}, {11, 73, 82}, {11, 72, 82}, {6, 90, 99},
+    {0, 93, 93}, {11, 84, 91}, {5, 81, 88}, {11, 94, 100}, {11, 74, 82}, {11, 72, 82}, {5, 90, 98},
 };
 /** DejaVu Sans Bold at 120 px, '#'. */
-static const glyph_t SHARP = {8, 92, 100};
+static const glyph_t SHARP = {8, 93, 101};
 /** DejaVu Sans Bold at 52 px (the octave label), digits '0'..'9'; all advance 36 px. */
 static const glyph_t DIGIT[10] = {
-    {3, 34, 36}, {6, 33, 36}, {4, 32, 36}, {4, 32, 36}, {2, 34, 36},
-    {4, 33, 36}, {3, 33, 36}, {4, 32, 36}, {3, 33, 36}, {3, 33, 36},
+    {2, 34, 36}, {5, 33, 36}, {4, 32, 36}, {3, 33, 36}, {2, 34, 36},
+    {4, 33, 36}, {3, 34, 36}, {3, 33, 36}, {3, 33, 36}, {2, 33, 36},
 };
 
 /** `value` limited to lo..hi. */

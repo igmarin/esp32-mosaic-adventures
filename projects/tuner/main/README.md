@@ -24,7 +24,8 @@ once, because the BSP's flags are not locked and the display uses them too.
   up the decimator and 4 more fill the window, so no window mixes audio from before and
   after a gap. Lost blocks log an `Audio gap` warning; blocks left out for the motor log
   `Motor noise` at info level. Meanwhile the model is not updated, so the screen keeps the
-  last note. If capture has ended it clears the note from the screen, logs one error and ends.
+  last note. If capture has ended it sends silence to the screen for about a second, so a
+  failed draw or timer is retried, then logs one error and ends.
 
 The controller reaches `audio_task` through one atomic pointer. `audio_task` starts first
 and loads it once per reading; until `app_main` stores it after `app_tuner_create()`

@@ -121,35 +121,36 @@ static void test_color_boundaries(void)
     CHECK(roundtrip(note_view("A", 2, 25, TUNER_HINT_DOWN)).color == TUNER_SCREEN_COLOR_NEAR);
 }
 
-/** Every distance color reads on the dark background: WCAG contrast at least 4.5:1. */
+/** Every color the screen logic chooses reads on the dark background: WCAG contrast at least 4.5:1. */
 static void test_color_contrast(void)
 {
     CHECK(contrast(TUNER_SCREEN_COLOR_IN_TUNE) >= 4.5);
     CHECK(contrast(TUNER_SCREEN_COLOR_NEAR) >= 4.5);
     CHECK(contrast(TUNER_SCREEN_COLOR_FAR) >= 4.5);
+    CHECK(contrast(TUNER_SCREEN_COLOR_IDLE) >= 4.5);
     CHECK(TUNER_SCREEN_COLOR_NEAR != TUNER_SCREEN_COLOR_FAR && TUNER_SCREEN_COLOR_NEAR != TUNER_SCREEN_COLOR_IN_TUNE);
 }
 
 /*
- * Ink extents in px of DejaVu Sans Bold, rounded, for the placement checks below:
- * 120 px A 1..92, E 11..73, F 11..72 (advance 82), # 8..92; 52 px digit 1 6..33, 2 4..32, 3 4..32.
+ * Ink extents in px of DejaVu Sans Bold as drawn, for the placement checks below:
+ * 120 px A 0..93, E 11..74, F 11..72 (advance 82), # 8..93; 52 px digit 1 5..33, 2 4..32, 3 3..33.
  * Gap 8 px; the group's ink is centered on x = 240.
  */
 static void test_placement_one_letter(void)
 {
-    /* A2: note ink 91, digit ink 28, group 127 px from x 176. */
+    /* A2: note ink 93, digit ink 28, group 129 px from x 175. */
     tuner_screen_t a2 = roundtrip(note_view("A", 2, 0, TUNER_HINT_IN_TUNE));
-    CHECK(a2.note_x == 175 && a2.octave_x == 271);
-    /* E1: note ink 62, digit ink 27, group 97 px from x 191. */
+    CHECK(a2.note_x == 175 && a2.octave_x == 272);
+    /* E1: note ink 63, digit ink 28, group 99 px from x 190. */
     tuner_screen_t e1 = roundtrip(note_view("E", 1, 8, TUNER_HINT_DOWN));
-    CHECK(e1.note_x == 180 && e1.octave_x == 255);
+    CHECK(e1.note_x == 179 && e1.octave_x == 256);
 }
 
 static void test_placement_two_characters(void)
 {
-    /* F#3: note ink 82 + 92 - 11 = 163, digit ink 28, group 199 px from x 140. */
+    /* F#3: note ink 82 + 93 - 11 = 164, digit ink 30, group 202 px from x 139. */
     tuner_screen_t f3 = roundtrip(note_view("F#", 3, -5, TUNER_HINT_UP));
-    CHECK(f3.note_x == 129 && f3.octave_x == 307);
+    CHECK(f3.note_x == 128 && f3.octave_x == 308);
 }
 
 /** Every note and digit fits its label box: note 0..270, octave 0..432 (ui/main.json). */

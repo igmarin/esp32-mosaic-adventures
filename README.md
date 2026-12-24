@@ -27,7 +27,7 @@ Power the board off before inserting or removing a module.
 | `AGENTS.md` | Rules for working in this repository, for people and coding agents (`CLAUDE.md` points to it) |
 | `docs/superpowers/` | Design documents (`specs/`) and implementation plans (`plans/`) |
 | `scripts/ocr-review.sh` | Optional local code review; its header lists what it needs |
-| `tests/` | Python unit tests for `mosaico.py` and `scripts/ci_firmware.py` |
+| `tests/` | Python unit tests for `mosaico.py`, `scripts/ci_firmware.py` and the tuner's scene and fonts |
 | `scripts/ci_firmware.py` | The firmware build and simulator checks that CI runs |
 | `Makefile` | `make lint`, `make format`, `make test` and `make coverage` |
 | `requirements-dev.txt` | Pinned linter versions |
@@ -132,10 +132,11 @@ change `IDF_REVISION` in `.github/workflows/ci.yml` too; `make test` fails if th
 published container is not used: none has that revision, and with `espressif/idf:v6.2-beta1`
 the tuner's bootloader is too large for its partition table.
 
-`make coverage` prints the line coverage of each app's plain C modules (`MODULE_SRCS` in its
-`tests/Makefile`) and fails if it is below `COVERAGE_MIN` in that file, now 99% for the tuner
-and 98% for `wake_mac`. The minimum only goes up: when coverage rises, raise it; never lower it
-to make a change pass. On macOS the target uses `xcrun llvm-cov`; elsewhere it uses `clang`,
+`make coverage` prints the line coverage of each app's host-tested C files (`MODULE_SRCS` in its
+`tests/Makefile`; the tuner's include the screen controller `app_tuner.c`, tested against a fake
+GSP) and fails if it is below `COVERAGE_MIN` in that file, now 99% for the tuner and 98% for
+`wake_mac`. The minimum only goes up: when coverage rises, raise it; never lower it to make a
+change pass. On macOS the target uses `xcrun llvm-cov`; elsewhere it uses `clang`,
 `llvm-profdata` and `llvm-cov` from `PATH`. Override them with `COV_CC`, `LLVM_PROFDATA` and
 `LLVM_COV`, all from the same LLVM release.
 
