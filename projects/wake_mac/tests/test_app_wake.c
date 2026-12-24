@@ -46,7 +46,7 @@ typedef struct {
 static struct {
     values_t screen;              /**< Last value each setter accepted; empty before the first. */
     int calls[SETTERS];           /**< Calls of each setter since the last forget(). */
-    bool fails[SETTERS];          /**< Setters that answer ESP_GSP_ERR_TIMEOUT. */
+    esp_gsp_err_t errors[SETTERS]; /**< What each setter answers; other than ESP_GSP_OK, nothing is accepted. */
     esp_gsp_timer_cb_t tick;      /**< Callback of the live timer, or NULL. */
     void *tick_ctx;               /**< Context of the live timer. */
     uint32_t period_ms;           /**< Period of the live timer. */
@@ -76,8 +76,8 @@ static esp_gsp_err_t text_setter(esp_gsp_handle_t gsp, setter_t setter, const ch
 {
     CHECK(gsp == UI);
     fake.calls[setter]++;
-    if (fake.fails[setter]) {
-        return ESP_GSP_ERR_TIMEOUT;
+    if (fake.errors[setter] != ESP_GSP_OK) {
+        return fake.errors[setter];
     }
     /* Copied: the text may point into the caller's stack. */
     CHECK(strlen(text) < VALUE_SIZE);
@@ -460,22 +460,31 @@ static void test_other_events(void)
     CHECK(pairs == 0 && !app_wake_paused());
 }
 
-/** Whichever setter fails, the next tick sends everything again, and then nothing. */
+/**
+ * Whichever setter fails, the next tick sends everything again, and then nothing. The last error
+ * stays after that redraw, until a later one replaces it.
+ */
 static void test_failed_setter_is_redrawn(void)
 {
     for (int failing = 0; failing < SETTERS; failing++) {
         start();
-        fake.fails[failing] = true;
+        fake.errors[failing] = ESP_GSP_ERR_TIMEOUT;
         app_wake_show(&PRESENT);
         tick();
         CHECK(app_wake_last_error() == ESP_GSP_ERR_TIMEOUT);
-        fake.fails[failing] = false;
+        fake.errors[failing] = ESP_GSP_OK;
         forget();
         tick(); /* No new status is needed. */
         CHECK(sent_everything_once() && shows(&PRESENT, false));
+        CHECK(app_wake_last_error() == ESP_GSP_ERR_TIMEOUT);
         forget();
         tick();
         CHECK(total_calls() == 0);
+
+        fake.errors[failing] = ESP_GSP_ERR_NO_MEM;
+        app_wake_show(&AWAY);
+        tick();
+        CHECK(app_wake_last_error() == ESP_GSP_ERR_NO_MEM);
     }
 }
 
@@ -483,10 +492,10 @@ static void test_failed_setter_is_redrawn(void)
 static void test_failed_draw_then_old_status(void)
 {
     start();
-    fake.fails[PAIR_LABEL_COLOR] = true;
+    fake.errors[PAIR_LABEL_COLOR] = ESP_GSP_ERR_TIMEOUT;
     app_wake_show(&PRESENT);
     tick();
-    fake.fails[PAIR_LABEL_COLOR] = false;
+    fake.errors[PAIR_LABEL_COLOR] = ESP_GSP_OK;
     app_wake_show(&ZERO);
     forget();
     tick();
@@ -505,7 +514,7 @@ static void test_start_without_ui(void)
 static void test_start_draw_failure(void)
 {
     reset();
-    fake.fails[TITLE_TEXT] = true;
+    fake.errors[TITLE_TEXT] = ESP_GSP_ERR_TIMEOUT;
     CHECK(app_wake_start(UI, on_pair, &pairs) == ESP_GSP_ERR_TIMEOUT);
     CHECK(app_wake_last_error() == ESP_GSP_ERR_TIMEOUT);
     CHECK(fake.tick == NULL && fake.registrations == 0);
