@@ -82,8 +82,9 @@ make coverage
 - `coverage` measures C coverage with clang and fails below the minimum.
 - The C tests need no board and no ESP-IDF. Warnings are errors, any address or
   undefined-behavior sanitizer report fails the test, and clang also checks Doxygen comments.
-- Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It lists the
-  app's sources and includes the shared rules in [`tests/unit.mk`](tests/unit.mk). Each compiler
+- Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It says which
+  component sources need the board and includes the shared rules in
+  [`tests/unit.mk`](tests/unit.mk). Every other component source is measured. Each compiler
   builds into its own folder under `tests/build/`.
 - The minimum is `COVERAGE_MIN` in each app's `tests/Makefile`. It only goes up.
 - Coverage uses `xcrun llvm-cov` on macOS, and `clang`, `llvm-profdata` and `llvm-cov`
