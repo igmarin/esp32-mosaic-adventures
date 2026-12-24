@@ -58,7 +58,8 @@ Next: [build and run the tuner](projects/tuner/README.md#run-it).
 
 ## Checks
 
-CI runs these on every pull request and every push to `main`. Locally you need clang with its
+CI runs `lint`, `test` and `coverage` on every pull request and every push to `main`; `format`
+runs only on your computer. Locally you need clang with its
 LLVM tools, the `esp-mosaico-utils` submodule and the pinned linters. `make lint` and
 `make format` need `clang-format` 18 or later (or `xcrun clang-format` on macOS).
 
