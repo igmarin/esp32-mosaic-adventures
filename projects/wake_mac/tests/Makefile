@@ -12,9 +12,9 @@ endif
 LDLIBS := -lm
 
 # Module sources, headers and include directories under test.
-MODULE_SRCS := ../components/app_wake/wake_screen.c
-MODULE_HEADERS := ../components/app_wake/include/wake_screen.h
-MODULE_INCLUDES := -I../components/app_wake/include
+MODULE_SRCS := ../components/app_presence/presence_model.c ../components/app_wake/wake_screen.c
+MODULE_HEADERS := ../components/app_presence/include/presence_model.h ../components/app_wake/include/wake_screen.h
+MODULE_INCLUDES := -I../components/app_presence/include -I../components/app_wake/include
 
 BUILD := build
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
