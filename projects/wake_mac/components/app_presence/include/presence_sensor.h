@@ -45,11 +45,14 @@ typedef struct {
 /**
  * Check that a poll period and an away time give usable readings.
  *
- * A poll period of PRESENCE_SENSOR_GAP_MS or more would make a single failed read mean no sensor.
+ * Reads are further apart than the poll period, by the time the read and the caller take. A poll
+ * period close to PRESENCE_SENSOR_GAP_MS would make a single failed read mean no sensor. Failed
+ * reads can leave the rules without an update for longer than the gap, so an away time that short
+ * would report an arrival with nobody gone.
  *
  * @param poll_ms Time between two reads.
  * @param away_ms Time without motion before away.
- * @return true when `poll_ms` is shorter than PRESENCE_SENSOR_GAP_MS and `away_ms` is longer than `poll_ms`.
+ * @return true when `poll_ms` is at most half of PRESENCE_SENSOR_GAP_MS and `away_ms` is at least twice it.
  */
 bool presence_sensor_times_ok(uint32_t poll_ms, uint32_t away_ms);
 

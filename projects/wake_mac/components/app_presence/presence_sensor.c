@@ -4,7 +4,7 @@
 
 bool presence_sensor_times_ok(uint32_t poll_ms, uint32_t away_ms)
 {
-    return poll_ms < PRESENCE_SENSOR_GAP_MS && away_ms > poll_ms;
+    return poll_ms <= PRESENCE_SENSOR_GAP_MS / 2 && away_ms >= 2 * PRESENCE_SENSOR_GAP_MS;
 }
 
 void presence_sensor_init(presence_sensor_t *sensor, uint32_t away_ms, uint32_t warmup_ms)

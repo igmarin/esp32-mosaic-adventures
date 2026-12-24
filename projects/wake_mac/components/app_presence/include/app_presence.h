@@ -30,8 +30,8 @@ typedef void (*app_presence_reading_cb_t)(const presence_reading_t *reading);
 
 /** How to read the sensor. Start from APP_PRESENCE_CONFIG_DEFAULT(). */
 typedef struct {
-    uint32_t poll_ms;                     /**< Time between reads; at least one tick, shorter than 1 s. */
-    uint32_t away_ms;                     /**< Time without motion before away; longer than `poll_ms`. */
+    uint32_t poll_ms;                     /**< Time between reads; at least one tick, at most 500 ms. */
+    uint32_t away_ms;                     /**< Time without motion before away; at least 2 s. */
     uint32_t warmup_ms;                   /**< Time after the sensor starts in which motion is ignored. */
     app_presence_reading_cb_t on_reading; /**< Called after each read; NULL to only log. */
 } app_presence_config_t;

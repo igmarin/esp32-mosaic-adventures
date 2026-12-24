@@ -120,19 +120,33 @@ static void test_counter_wraps_around(void)
 {
     const uint32_t start = UINT32_MAX - 100;
     presence_sensor_t sensor = read_since(start);
+    /* Before the counter wraps: the gap is a difference, not a later time. */
+    EXPECT(fail_at(&sensor, start + 50), true, false, PRESENCE_PRESENT, false);
     EXPECT(fail_at(&sensor, start + PRESENCE_SENSOR_GAP_MS - 1), true, false, PRESENCE_PRESENT, false);
     EXPECT_NO_SENSOR(fail_at(&sensor, start + PRESENCE_SENSOR_GAP_MS));
 }
 
+static void test_failures_keep_away_and_drop_motion_with_the_sensor(void)
+{
+    presence_sensor_t away = read_since(0);
+    EXPECT(read_at(&away, false, AWAY_MS), true, false, PRESENCE_AWAY, false);
+    EXPECT(fail_at(&away, AWAY_MS + 100), true, false, PRESENCE_AWAY, false);
+
+    presence_sensor_t moving = read_since(0);
+    EXPECT(read_at(&moving, true, 100), true, true, PRESENCE_PRESENT, false);
+    EXPECT_NO_SENSOR(fail_at(&moving, 100 + PRESENCE_SENSOR_GAP_MS));
+}
+
 static void test_times_that_would_break_the_readings_are_rejected(void)
 {
-    CHECK(presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS - 1, AWAY_MS));
-    /* A poll as long as the gap would turn one failed read into "no sensor". */
+    /* Reads are further apart than the poll, so the gap needs room for two of them. */
+    CHECK(presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS / 2, AWAY_MS));
+    CHECK(!presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS / 2 + 1, AWAY_MS));
     CHECK(!presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS, AWAY_MS));
-    CHECK(!presence_sensor_times_ok(PRESENCE_SENSOR_GAP_MS + 1, AWAY_MS));
-    /* The away time must be longer than one poll. */
-    CHECK(presence_sensor_times_ok(100, 101));
-    CHECK(!presence_sensor_times_ok(100, 100));
+    /* Reads that fail can leave the rules without an update for longer than the gap. */
+    CHECK(presence_sensor_times_ok(100, 2 * PRESENCE_SENSOR_GAP_MS));
+    CHECK(!presence_sensor_times_ok(100, 2 * PRESENCE_SENSOR_GAP_MS - 1));
+    CHECK(!presence_sensor_times_ok(100, 101));
 }
 
 int main(void)
@@ -145,6 +159,7 @@ int main(void)
     test_short_failures_repeat_the_last_reading();
     test_long_failure_is_no_sensor_and_never_an_arrival();
     test_counter_wraps_around();
+    test_failures_keep_away_and_drop_motion_with_the_sensor();
     puts("test_presence_sensor: all passed");
     return 0;
 }

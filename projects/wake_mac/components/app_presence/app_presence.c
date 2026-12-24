@@ -22,6 +22,8 @@ static const char *TAG = "app_presence";
 #define STACK_REPORT_READS 100
 /** Least time between reads with no sensor, in ms: the driver logs every read that fails. */
 #define RETRY_MS 1000
+/** How long the open waits for the module: more than the 2 s after which a failed identification is retried. */
+#define DISCOVERY_MS 5000
 
 /** Written by app_presence_start() before the task exists, then only read by the task. */
 static app_presence_config_t settings;
@@ -49,6 +51,7 @@ static void presence_task(void *arg)
     mosaico_interact_config_t config = MOSAICO_INTERACT_DEFAULT_CONFIG();
     config.button_mode = MOSAICO_INTERACT_BUTTON_MODE_GPIO; /* The buttons are not used: no touch driver. */
     config.led_brightness = 0;
+    config.discovery_timeout_ms = DISCOVERY_MS;
     mosaico_interact_handle_t module = NULL;
     mosaico_interact_info_t info = {0};
     esp_err_t err = mosaico_interact_open(&config, &module);
