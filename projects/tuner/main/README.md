@@ -13,14 +13,16 @@ once, because the BSP's flags are not locked and the display uses them too.
   8 ms blocks and puts them in a stream buffer (4 readings, in PSRAM). It never analyzes.
   If the buffer is full or a read fails, the block is lost; the count of lost blocks rides
   in the header of the next block. After 25 failed reads in a row it logs one error and ends.
-- `audio_task` (priority 5) takes 8 blocks (64 ms) per reading, decimates to 8 kHz, slides
-  the window by 512 samples and runs `app_pitch`. Every reading, found or not, goes through
-  a `tuner_model_t` owned by this task, and the view goes to the screen with
-  `app_tuner_show()`. Drawing errors, read with `app_tuner_last_error()`, are logged once
-  each and never stop the task. A block that reports lost blocks logs a warning and
-  restarts the window, so no window mixes audio from before and after a gap; the model, and
-  so the screen, keeps the last note until readings resume. If capture has ended it
-  clears the note from the screen, logs one error and ends.
+- `audio_task` (priority 5) only moves the received bytes into a `window_assembler_t`
+  (`app_pitch`), which takes 8 blocks (64 ms) per reading, decimates to 8 kHz and slides
+  the window by 512 samples; the task runs `app_pitch_detect()` on each ready window. Every
+  reading, found or not, goes through a `tuner_model_t` owned by this task, and the view
+  goes to the screen with `app_tuner_show()`. Drawing errors, read with
+  `app_tuner_last_error()`, are logged once each and never stop the task. A block that
+  reports lost blocks logs a warning and restarts the window: the next reading only warms
+  up the decimator and 4 more fill the window, so no window mixes audio from before and
+  after a gap. Meanwhile the model is not updated, so the screen keeps the last note. If
+  capture has ended it clears the note from the screen, logs one error and ends.
 
 The controller reaches `audio_task` through one atomic pointer. `audio_task` starts first
 and loads it once per reading; until `app_main` stores it after `app_tuner_create()`
