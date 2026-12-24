@@ -5,9 +5,12 @@ motion sensor and presses one key that types nothing. I still unlock the Mac mys
 [design](../../docs/superpowers/specs/2026-12-22-wake-mac-design.md) has the goals, the limits
 and the risks.
 
-**State:** the app has its status screen only. It does not read the motion sensor, use
-Bluetooth or send any key, so on the board it shows "Not paired" and "No sensor". The
-simulator shows the other states with scripted values.
+**State:** the app has its status screen and
+[reads the motion sensor](components/app_presence/README.md), but the two are not connected yet:
+the sensor only logs its changes, and on the board the screen shows "Not paired" and "No sensor".
+It does not use Bluetooth or send any key. The sensor reading has not been checked on the board,
+and its times are provisional until the sensor is measured. The simulator shows the other screen
+states with scripted values.
 
 The screen says whether the Mac is connected, whether you are there and how long ago the last
 wake key was sent, and it has a pause button. While away it turns black with dim text, so it
@@ -18,8 +21,7 @@ should not light a dark room (not checked on the board); see
 |---|---|
 | Test whether a Bluetooth keyboard can wake the Mac | [#26](https://github.com/igmarin/esp32-mosaic-adventures/issues/26) |
 | Measure the motion sensor | [#27](https://github.com/igmarin/esp32-mosaic-adventures/issues/27) |
-| Presence rules | [#28](https://github.com/igmarin/esp32-mosaic-adventures/issues/28) |
-| Read the motion sensor | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
+| Check the motion sensor reading on the board | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
 | Owner's approval of the status screen and its check on the board | [#31](https://github.com/igmarin/esp32-mosaic-adventures/issues/31) |
 | Connect the parts | [#32](https://github.com/igmarin/esp32-mosaic-adventures/issues/32) |
@@ -49,8 +51,11 @@ UART or USB Serial/JTAG; the [tuner README](../tuner/README.md) shows how to bui
   `app_wake.c` draws them and handles the buttons, `ui/main.json` is the scene and `host/` runs
   it in the simulator.
 - `components/app_display`: BSP-to-GSP display and optional touch.
+- `components/app_presence`: reads the Interaction module's motion sensor. The plain C
+  `presence_model` and `presence_sensor` decide away, arrival, present and no sensor.
 
-Dependency direction is `main -> app_wake -> ESP-GSP` and `main -> app_display -> BSP/ESP-GSP`.
+Dependency direction is `main -> app_wake -> ESP-GSP`, `main -> app_display -> BSP/ESP-GSP` and
+`main -> app_presence -> Interaction module driver`.
 No component depends on `main` or on another application component.
 [`AGENTS.md`](AGENTS.md) has the rules for changing the app.
 

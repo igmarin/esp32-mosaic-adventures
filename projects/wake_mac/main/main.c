@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "app_display.h"
+#include "app_presence.h"
 #include "app_wake.h"
 #include "esp_iris.h"
 #include "esp_log.h"
@@ -16,7 +17,7 @@ static struct {
 } application;
 
 /**
- * Start the device: Recovery, UI bundle, display, GSP and the screen.
+ * Start the device: Recovery, UI bundle, display, GSP, the screen and the motion sensor.
  *
  * Called once by ESP-IDF in task context. Returns after startup. It never aborts: a failed NVS
  * init is logged and Recovery still starts (NVS is never erased), and a failed UI step is logged
@@ -59,7 +60,7 @@ void app_main(void)
         ESP_LOGE(TAG, "Screen mirror not attached (0x%x); Recovery RPC remains active", attach_err);
         return;
     }
-    /* No sensor and no Bluetooth yet: the screen starts as not paired with no sensor. */
+    /* The sensor's readings and Bluetooth do not reach the screen yet: it starts as not paired with no sensor. */
     const esp_gsp_err_t screen_err = app_wake_start(application.ui, NULL, NULL);
     if (screen_err != ESP_GSP_OK) {
         ESP_LOGE(TAG, "Screen not drawn (%d); Recovery RPC remains active", (int)screen_err);
@@ -67,4 +68,11 @@ void app_main(void)
     }
     /* The device UI lives until reboot. */
     ESP_LOGI(TAG, "Wake the Mac screen ready");
+
+    /* After the screen: the sensor and the display share a power rail that the BSP does not lock. */
+    const app_presence_config_t presence = APP_PRESENCE_CONFIG_DEFAULT();
+    const esp_err_t presence_err = app_presence_start(&presence);
+    if (presence_err != ESP_OK) {
+        ESP_LOGE(TAG, "Motion sensor not read (0x%x); Recovery RPC remains active", presence_err);
+    }
 }

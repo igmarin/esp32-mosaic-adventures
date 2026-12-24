@@ -13,10 +13,10 @@ LDLIBS := -lm
 
 # Module sources, headers and include directories under test.
 MODULE_SRCS := ../components/app_pitch/app_pitch.c ../components/app_pitch/window_assembler.c \
-	../components/app_tuner/tuner_model.c ../components/app_tuner/tuner_screen.c
+	../components/app_pitch/motor_mute.c ../components/app_tuner/tuner_model.c ../components/app_tuner/tuner_screen.c
 MODULE_HEADERS := ../components/app_pitch/include/app_pitch.h ../components/app_pitch/include/window_assembler.h \
-	../components/app_pitch/private_include/app_pitch_peak.h ../components/app_tuner/include/tuner_model.h \
-	../components/app_tuner/include/tuner_screen.h
+	../components/app_pitch/include/motor_mute.h ../components/app_pitch/private_include/app_pitch_peak.h \
+	../components/app_tuner/include/tuner_model.h ../components/app_tuner/include/tuner_screen.h
 MODULE_INCLUDES := -I../components/app_pitch/include -I../components/app_pitch/private_include \
 	-I../components/app_tuner/include
 

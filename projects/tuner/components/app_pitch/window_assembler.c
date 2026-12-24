@@ -42,6 +42,7 @@ window_step_t window_assembler_commit(window_assembler_t *assembler, size_t byte
     }
     assembler->received = 0;
     step.gap = assembler->block.gap;
+    step.muted = assembler->block.muted;
     if (step.gap != 0) {
         restart(assembler);
     }

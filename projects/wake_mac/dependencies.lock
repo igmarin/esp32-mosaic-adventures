@@ -118,7 +118,7 @@ dependencies:
       require: private
       version: '>=4.1'
     source:
-      registry_url: https://components.espressif.com
+      registry_url: https://components.espressif.com/
       type: service
     version: 0.5.3
   espressif/dhara:
@@ -420,6 +420,16 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 1.1.0
+  espressif/led_strip:
+    component_hash: 027f68f2b57b0dca1d68dff6cc1139d9093825aa808c2bc3ca42bb2ce530fce9
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.2'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 3.1.1
   espressif/libpng:
     component_hash: 7c9bc5c7b53e3a415855192732a75661b2a8f99ffc37b2dc354484b904d0c53a
     dependencies:
@@ -483,6 +493,103 @@ dependencies:
     - esp32h4
     - esp32s31
     version: 0.21.0~6
+  espressif/touch_button:
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    - name: espressif/cmake_utilities
+      version: 0.*
+    - name: espressif/button
+      public: true
+      version: ^4
+    - name: espressif/touch_button_sensor
+      public: true
+      version: ^0.3.0
+    source:
+      path: ../../submodule/esp-mosaico-bsp/components/touch_button
+      type: local
+    targets:
+    - esp32s2
+    - esp32s3
+    - esp32p4
+    - esp32h4
+    - esp32s31
+    version: 1.0.0
+  espressif/touch_button_sensor:
+    component_hash: 9d445d8a5f830ed08a31e00e1ce5e2b3d46b0065173ccda9723ab7b779819afd
+    dependencies:
+    - name: espressif/cmake_utilities
+      registry_url: https://components.espressif.com
+      require: private
+      version: 0.*
+    - name: espressif/touch_sensor_fsm
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^0.9.0
+    - name: espressif/touch_sensor_lowlevel
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.0.1
+    - name: idf
+      require: private
+      version: '>=5.5'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32s2
+    - esp32s3
+    - esp32p4
+    - esp32h4
+    - esp32s31
+    - linux
+    version: 0.3.0
+  espressif/touch_sensor_fsm:
+    component_hash: 7151135afb3149dac82f281b1081368a3b54764b8d86c0a2f48ca6c5e1d5a19b
+    dependencies:
+    - name: espressif/cmake_utilities
+      registry_url: https://components.espressif.com
+      require: private
+      version: 0.*
+    - name: idf
+      require: private
+      version: '>=5.5,<6.3'
+    - name: espressif/touch_sensor_lowlevel
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.0.1
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    targets:
+    - esp32s2
+    - esp32s3
+    - esp32p4
+    - esp32h4
+    - esp32s31
+    - linux
+    version: 0.9.1~1
+  espressif/touch_sensor_lowlevel:
+    component_hash: 8adc601d342f5b110cb0a765e15072bec1a17e4f8dba8d009d66c9a14a2e5466
+    dependencies:
+    - name: espressif/cmake_utilities
+      registry_url: https://components.espressif.com
+      require: private
+      version: 0.*
+    - name: idf
+      require: private
+      version: '>=5.5'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32s2
+    - esp32s3
+    - esp32p4
+    - esp32h4
+    - esp32s31
+    - linux
+    version: 1.0.2
   espressif/usb:
     component_hash: aea02ec226fdd661ab7fed4e760436e5409773f23a70a42127df97508040a379
     dependencies:
@@ -549,14 +656,54 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 9.5.0
+  mosaico_module_interact:
+    dependencies:
+    - name: idf
+      version: '>=6.2'
+    - name: esp-mosaico-bsp
+      override_path: ../esp-mosaico-bsp
+      public: true
+      version: ^0.2
+    - name: mosaico_module_mgr
+      override_path: ../mosaico_module_mgr
+      public: true
+      version: ^0.1
+    - name: espressif/led_strip
+      version: ^3.0.3
+    - name: espressif/touch_button
+      path: ../touch_button
+      version: ^1.0
+    - name: espressif/touch_sensor_lowlevel
+      version: ^1.0.1
+    source:
+      path: ../../submodule/esp-mosaico-bsp/components/mosaico_module_interact
+      type: local
+    targets:
+    - esp32s31
+    version: 0.1.0
+  mosaico_module_mgr:
+    dependencies:
+    - name: esp-mosaico-bsp
+      override_path: ../esp-mosaico-bsp
+      public: true
+      version: ^0.2
+    source:
+      path: ../../submodule/esp-mosaico-bsp/components/mosaico_module_mgr
+      type: local
+    targets:
+    - esp32s31
+    version: 0.1.0
 direct_dependencies:
 - esp-mosaico-bsp
 - esp_iris
 - espressif/esp-gsp
+- espressif/esp_codec_dev
 - espressif/esp_tinyusb
 - espressif/mdns
 - idf
 - lvgl/lvgl
-manifest_hash: 2d1ebd64dc62a5b425b98619c3e691423e16727539d08e4d606e1f48a0c49d40
+- mosaico_module_interact
+- mosaico_module_mgr
+manifest_hash: 19149de887a1a62f4a1b8ca5d8d09b5b31e08839e41edda0549cdd6d029b150d
 target: esp32s31
 version: 3.0.0

@@ -38,11 +38,12 @@
 /**
  * One capture block, as it travels from the producer to the assembler.
  *
- * `gap` is in-band: it rides in the same bytes as the audio, so a byte stream keeps it in order with
- * the audio and no second channel can race with it.
+ * The counts are in-band: they ride in the same bytes as the audio, so a byte stream keeps them in
+ * order with the audio and no second channel can race with them.
  */
 typedef struct {
     uint32_t gap;                             /**< Blocks lost or left out on purpose just before this one. */
+    uint32_t muted;                           /**< How many of `gap` were left out on purpose; not above `gap`. */
     int16_t samples[WINDOW_BLOCK_FRAMES * 2]; /**< Interleaved left/right samples at 48 kHz. */
 } window_block_t;
 
@@ -65,6 +66,7 @@ typedef struct {
 /** What one window_assembler_commit() produced. */
 typedef struct {
     uint32_t gap;        /**< `gap` of the block this commit completed; 0 if none did or nothing was lost. */
+    uint32_t muted;      /**< `muted` of that block; 0 if none did. */
     const float *window; /**< APP_PITCH_WINDOW samples ready to analyze, or NULL. Valid until the next commit. */
 } window_step_t;
 

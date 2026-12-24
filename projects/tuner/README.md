@@ -34,9 +34,10 @@ Application components:
   label texts and the marker position, and the GSP controller (`app_tuner.c`). There is no
   instrument choice; a help line lists the standard guitar and bass tunings.
 - `components/app_pitch`: plain C decimation, assembly of the analysis window from
-  capture blocks, and pitch detection.
+  capture blocks, which blocks to leave out while the motor vibrates, and pitch detection.
 - `components/app_display`: BSP-to-GSP display and optional touch policy.
-- `main`: device startup, audio tasks and dependency composition.
+- `main`: device startup, audio tasks, the vibration motor and dependency composition. The
+  tuner buzzes once when a note comes in tune (see `main/README.md`).
 - `components/app_tuner/host`: desktop adapter and its separate CMake build,
   reusing the same controller and model with scripted readings instead of the
   microphone; excluded from the ESP32 build.
@@ -86,18 +87,18 @@ success alone does not establish those contracts.
 ## Unit tests and coverage
 
 `tests/` holds host unit tests for the plain C modules `app_pitch`, `window_assembler`,
-`tuner_model` and `tuner_screen`; they need no board and no ESP-IDF. CI runs them on every pull
+`motor_mute`, `tuner_model` and `tuner_screen`; they need no board and no ESP-IDF. CI runs them on every pull
 request with clang and gcc. From the workspace root:
 
 ```sh
 make test                          # Python tests, then these tests with cc
 make -C projects/tuner/tests CC=gcc
-make coverage                      # clang coverage of the four modules
+make coverage                      # clang coverage of the five modules
 ```
 
 The tests build with AddressSanitizer and UndefinedBehaviorSanitizer; with clang
 they also check Doxygen comments with `-Wdocumentation`. `make coverage` prints the
-`llvm-cov` report for the four modules (test files excluded) and fails if line
+`llvm-cov` report for the five modules (test files excluded) and fails if line
 coverage is below `COVERAGE_MIN` in `tests/Makefile`, now 99%. The minimum only
 goes up. On macOS it uses `xcrun llvm-cov`; set `COV_CC`, `LLVM_PROFDATA` and
 `LLVM_COV` to use another LLVM release.
