@@ -59,9 +59,9 @@ Next: [build and run the tuner](projects/tuner/README.md#run-it).
 ## Checks
 
 CI runs `lint`, `test` and `coverage` on every pull request and every push to `main`; `format`
-runs only on your computer. Locally you need clang with its
-LLVM tools, the `esp-mosaico-utils` submodule and the pinned linters. `make lint` and
-`make format` need `clang-format` 18 or later (or `xcrun clang-format` on macOS).
+runs only on your computer. Locally you need clang with its LLVM tools, the `esp-mosaico-utils`
+submodule and the pinned linters. `make lint` and `make format` need `clang-format` 18 or later
+(or `xcrun clang-format` on macOS).
 
 Get the submodule, then install `ruff` and `clang-format` in a venv:
 
@@ -83,10 +83,11 @@ make coverage
 - `coverage` measures C coverage with clang and fails below the minimum.
 - The C tests need no board and no ESP-IDF. Warnings are errors, any address or
   undefined-behavior sanitizer report fails the test, and clang also checks Doxygen comments.
-- Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It says which
-  component sources need the board and includes the shared rules in
-  [`tests/unit.mk`](tests/unit.mk). Every other component source is measured. Each compiler
-  builds into its own folder under `tests/build/`.
+- Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It leaves out the
+  component sources that need ESP-IDF or GSP and includes the shared rules in
+  [`tests/unit.mk`](tests/unit.mk). Every other `.c` file directly in a component folder is
+  measured, and a left-out screen controller is too when listed in `CONTROLLER_SRCS`. Each
+  compiler builds into its own folder under `tests/build/`.
 - The minimum is `COVERAGE_MIN` in each app's `tests/Makefile`. It only goes up.
 - Coverage uses `xcrun llvm-cov` on macOS, and `clang`, `llvm-profdata` and `llvm-cov`
   elsewhere. Override with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV` from one LLVM release.
