@@ -7,13 +7,18 @@
 #   COVERAGE_MIN      minimum line coverage of MODULE_SRCS and CONTROLLER_SRCS together, in
 #                     percent. It only goes up: raise it when coverage rises, never lower it
 #                     to make a change pass.
-# CONTROLLER_TESTS also get the fake headers in the app's stubs/.
+# Only CONTROLLER_TESTS see the fake headers: the app's own in stubs/ and the shared ones in
+# tests/c/stubs/.
 # An app's own rules go after the include, where BUILD and COV_BUILD are defined.
 #
 # Each test_*.c in the app's tests/ is built, linked and run; any failure fails make.
 # Builds with clang or gcc, chosen by CC from the command line or the environment (make's default is cc):
 #   make -C projects/<app>/tests CC=gcc
 # Line coverage, with clang: make -C projects/<app>/tests coverage
+
+# This file's folder, tests/. Read before anything else is included.
+TESTS_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+SHARED_STUBS := $(TESTS_DIR)c/stubs
 
 CFLAGS := -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -g
 # -Wdocumentation (Doxygen checks) exists only in clang.
@@ -26,7 +31,8 @@ LDLIBS := -lm
 BUILD := build/$(notdir $(lastword $(CC)))
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 # Every test is rebuilt when a header or these rules change.
-DEPS := $(wildcard *.h stubs/*.h ../components/*/include/*.h ../components/*/private_include/*.h) $(MAKEFILE_LIST)
+DEPS := $(wildcard *.h stubs/*.h $(SHARED_STUBS)/*.h ../components/*/include/*.h ../components/*/private_include/*.h) \
+	$(MAKEFILE_LIST)
 
 # Coverage uses clang source-based coverage. COV_CC, LLVM_PROFDATA and LLVM_COV must
 # come from the same LLVM release. On macOS, Apple clang pairs with Xcode's tools.
@@ -60,7 +66,7 @@ run-%: $(BUILD)/%
 
 CONTROLLER_BINS := $(addprefix $(BUILD)/,$(CONTROLLER_TESTS)) $(addprefix $(COV_BUILD)/,$(CONTROLLER_TESTS))
 $(CONTROLLER_BINS): EXTRA_SRCS := $(CONTROLLER_SRCS)
-$(CONTROLLER_BINS): EXTRA_INCLUDES := -Istubs
+$(CONTROLLER_BINS): EXTRA_INCLUDES := -Istubs -I$(SHARED_STUBS)
 $(CONTROLLER_BINS): $(CONTROLLER_SRCS)
 
 $(BUILD)/%: %.c $(MODULE_SRCS) $(DEPS) | $(BUILD)
