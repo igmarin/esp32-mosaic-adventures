@@ -73,5 +73,5 @@ make -C projects/wake_mac/tests
 make -C projects/wake_mac/tests coverage
 ```
 
-Add a new module to `MODULE_SRCS`, `MODULE_HEADERS` and `MODULE_INCLUDES` in
+Add a new module to `MODULE_SRCS` and `MODULE_INCLUDES` in
 [`tests/Makefile`](tests/Makefile). See [Checks](../../README.md#checks).
