@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Unit tests for motor_mute, alone and with the assembler, detector and model. Run with: make -C projects/tuner/tests
+// Unit tests for motor_mute against a fake motor, alone and with the assembler, detector and model.
+// Run with: make -C projects/tuner/tests
 
 #include "check.h"
 #include "motor_mute.h"
@@ -14,32 +15,216 @@
 #define BLOCK_US 8000
 /** Age of the newest sample of a block when its read returns: the I2S DMA queue. */
 #define QUEUE_US 30000
+/** Time of the first buzz in the single-buzz tests. */
+#define START_US 5000000
+/** A time no tail reaches: only a running motor still drops it. */
+#define MUCH_LATER_US (START_US + 3600000000LL)
+/** Error the fakes answer with. */
+#define FAKE_ERR 0x103
 
-/** Audio is dropped from the motor start until the tail after the pulse has passed. */
-static void test_deadline_after_motor_on(void)
+/** The fake motor, timer and clock. */
+static struct {
+    int64_t now;        /**< The clock. */
+    int64_t switch_us;  /**< Time that switching the motor off takes. */
+    bool on;            /**< Whether the motor runs. */
+    bool fires_at_once; /**< The next stop timer fires before stop_after() returns. */
+    int on_err;         /**< Answer of motor_set(true). */
+    int off_err;        /**< Answer of motor_set(false). */
+    int timer_err;      /**< Answer of stop_after(). */
+    int ons;            /**< Calls of motor_set(true). */
+    int offs;           /**< Calls of motor_set(false). */
+    int timers;         /**< Calls of stop_after(). */
+    uint64_t delay_us;  /**< Delay of the last stop_after(). */
+    int start_failures; /**< Calls of failed(true, ...). */
+    int stop_failures;  /**< Calls of failed(false, ...). */
+    int reported;       /**< Error of the last failed(). */
+} fake;
+
+static motor_mute_t motor;
+
+static int fake_motor_set(bool on)
 {
-    const int64_t now = 5000000;
-    const int64_t until = motor_mute_after_on(now);
-    CHECK(until == now + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US);
-    CHECK(motor_mute_drops(until, now));
-    CHECK(motor_mute_drops(until, until - 1));
-    CHECK(!motor_mute_drops(until, until));
+    if (on) {
+        fake.ons++;
+        CHECK(motor_mute_drops(&motor, fake.now)); /* Muted before the motor can be heard. */
+        if (fake.on_err == 0) {
+            fake.on = true;
+        }
+        return fake.on_err;
+    }
+    fake.offs++;
+    fake.now += fake.switch_us;
+    if (fake.off_err == 0) {
+        fake.on = false;
+    }
+    return fake.off_err;
 }
 
-/** A stop timer that fires late still gets the whole tail. */
-static void test_deadline_after_motor_off(void)
+static int fake_stop_after(uint64_t delay_us)
 {
-    const int64_t late = 9000000;
-    CHECK(motor_mute_after_off(late) == late + MOTOR_MUTE_TAIL_US);
-    CHECK(MOTOR_MUTE_TAIL_US == MOTOR_MUTE_SPIN_DOWN_US + MOTOR_MUTE_BACKLOG_US);
-    CHECK(MOTOR_MUTE_BACKLOG_US >= QUEUE_US + BLOCK_US);
+    fake.timers++;
+    fake.delay_us = delay_us;
+    if (fake.timer_err == 0 && fake.fires_at_once) {
+        fake.fires_at_once = false;
+        fake.off_err = 0;
+        fake.now += (int64_t)delay_us;
+        motor_mute_stop(&motor);
+    }
+    return fake.timer_err;
+}
+
+static int64_t fake_now(void)
+{
+    return fake.now;
+}
+
+static void fake_failed(bool on, int err)
+{
+    if (on) {
+        fake.start_failures++;
+    } else {
+        fake.stop_failures++;
+    }
+    fake.reported = err;
+}
+
+/** A motor that has not buzzed yet, at time `now`. */
+static void start(int64_t now)
+{
+    memset(&fake, 0, sizeof fake);
+    fake.now = now;
+    motor = (motor_mute_t){
+        .motor_set = fake_motor_set,
+        .stop_after = fake_stop_after,
+        .now_us = fake_now,
+        .failed = fake_failed,
+    };
+}
+
+/** Whether exactly the blocks read before `until` are dropped. */
+static bool muted_until(int64_t until)
+{
+    return motor_mute_drops(&motor, until - 1) && !motor_mute_drops(&motor, until);
 }
 
 /** With no buzz yet, the zero deadline drops nothing. */
 static void test_no_buzz_drops_nothing(void)
 {
-    CHECK(!motor_mute_drops(0, 0));
-    CHECK(!motor_mute_drops(0, 1));
+    start(0);
+    CHECK(!motor_mute_drops(&motor, 0));
+    CHECK(!motor_mute_drops(&motor, 1));
+}
+
+/** The tail covers the motor spinning down and the audio still queued. */
+static void test_tail(void)
+{
+    CHECK(MOTOR_MUTE_TAIL_US == MOTOR_MUTE_SPIN_DOWN_US + MOTOR_MUTE_BACKLOG_US);
+    CHECK(MOTOR_MUTE_BACKLOG_US >= QUEUE_US + BLOCK_US);
+}
+
+/** While the motor runs every block is dropped and no other buzz starts; then only the tail is. */
+static void test_read_during_pulse(void)
+{
+    start(START_US);
+    CHECK(motor_mute_buzz(&motor));
+    CHECK(fake.on && fake.ons == 1 && fake.timers == 1 && fake.delay_us == MOTOR_MUTE_PULSE_US);
+    CHECK(motor_mute_drops(&motor, START_US));
+    CHECK(motor_mute_drops(&motor, MUCH_LATER_US));
+    CHECK(!motor_mute_buzz(&motor));
+    CHECK(fake.ons == 1 && fake.timers == 1);
+
+    fake.now += MOTOR_MUTE_PULSE_US;
+    motor_mute_stop(&motor);
+    CHECK(!fake.on && fake.timers == 1);
+    CHECK(muted_until(START_US + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US));
+    CHECK(fake.start_failures == 0 && fake.stop_failures == 0);
+
+    CHECK(motor_mute_buzz(&motor)); /* The tail does not hold back the next buzz. */
+    CHECK(fake.ons == 2);
+}
+
+/** A stop timer that fires late still gets the whole tail, counted from when the motor is off. */
+static void test_late_stop(void)
+{
+    start(START_US);
+    CHECK(motor_mute_buzz(&motor));
+    fake.now = START_US + 1000000;
+    fake.switch_us = 500;
+    CHECK(motor_mute_drops(&motor, fake.now));
+    motor_mute_stop(&motor);
+    CHECK(muted_until(START_US + 1000000 + 500 + MOTOR_MUTE_TAIL_US));
+}
+
+/** A motor or a timer that does not start: the motor is switched off and the tail is dropped. */
+static void test_failed_start(void)
+{
+    for (int timer_fails = 0; timer_fails < 2; timer_fails++) {
+        start(START_US);
+        fake.on_err = timer_fails ? 0 : FAKE_ERR;
+        fake.timer_err = timer_fails ? FAKE_ERR : 0;
+        CHECK(!motor_mute_buzz(&motor));
+        CHECK(fake.start_failures == 1 && fake.stop_failures == 0 && fake.reported == FAKE_ERR);
+        CHECK(!fake.on && fake.offs == 1 && fake.timers == timer_fails);
+        CHECK(muted_until(START_US + MOTOR_MUTE_TAIL_US));
+
+        fake.on_err = 0;
+        fake.timer_err = 0;
+        CHECK(motor_mute_buzz(&motor));
+    }
+}
+
+/** A stop that fails is retried one pulse later, muted and with no other buzz until it works. */
+static void test_failed_stop_is_retried(void)
+{
+    start(START_US);
+    CHECK(motor_mute_buzz(&motor));
+    fake.now += MOTOR_MUTE_PULSE_US;
+    fake.off_err = FAKE_ERR;
+    motor_mute_stop(&motor);
+    CHECK(fake.stop_failures == 1 && fake.start_failures == 0 && fake.reported == FAKE_ERR);
+    CHECK(fake.on && fake.timers == 2 && fake.delay_us == MOTOR_MUTE_PULSE_US);
+    CHECK(motor_mute_drops(&motor, MUCH_LATER_US));
+    CHECK(!motor_mute_buzz(&motor));
+
+    fake.off_err = 0;
+    fake.now += MOTOR_MUTE_PULSE_US;
+    motor_mute_stop(&motor);
+    CHECK(!fake.on && fake.timers == 2);
+    CHECK(muted_until(START_US + 2 * MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US));
+}
+
+/** With no retry possible, capture resumes after the tail and the next buzz may start. */
+static void test_failed_retry_scheduling(void)
+{
+    start(START_US);
+    CHECK(motor_mute_buzz(&motor));
+    fake.now += MOTOR_MUTE_PULSE_US;
+    fake.off_err = FAKE_ERR;
+    fake.timer_err = FAKE_ERR + 1;
+    motor_mute_stop(&motor);
+    CHECK(fake.stop_failures == 1 && fake.reported == FAKE_ERR && fake.timers == 2);
+    CHECK(muted_until(START_US + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US));
+
+    fake.off_err = 0;
+    fake.timer_err = 0;
+    CHECK(motor_mute_buzz(&motor));
+}
+
+/** The stop timer may have run before stop_after() returns: what it wrote is not overwritten. */
+static void test_timer_may_fire_at_once(void)
+{
+    start(START_US);
+    fake.fires_at_once = true;
+    CHECK(motor_mute_buzz(&motor));
+    CHECK(muted_until(START_US + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US));
+
+    start(START_US);
+    CHECK(motor_mute_buzz(&motor));
+    fake.off_err = FAKE_ERR;
+    fake.fires_at_once = true; /* The retry, which succeeds. */
+    motor_mute_stop(&motor);
+    CHECK(!fake.on);
+    CHECK(muted_until(START_US + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_TAIL_US));
 }
 
 /** The assembler under test; static because it is too large for a stack. */
@@ -69,17 +254,21 @@ static void test_one_buzz_and_no_motor_audio(void)
     window_assembler_init(&assembler, pitch);
     tuner_model_t model;
     tuner_model_init(&model);
+    start(0);
 
-    int64_t until = 0;
     int64_t motor_start = -1;
     uint32_t gap = 0, muted = 0, muted_reported = 0;
     int buzzes = 0, readings_after = 0;
     for (int64_t now = BLOCK_US; now <= 3000000; now += BLOCK_US) {
+        if (fake.on && now >= motor_start + MOTOR_MUTE_PULSE_US) {
+            fake.now = motor_start + MOTOR_MUTE_PULSE_US;
+            motor_mute_stop(&motor);
+        }
         const int64_t captured = now - QUEUE_US - BLOCK_US;
         const bool motor_audible = motor_start >= 0 && captured + BLOCK_US > motor_start &&
                                    captured < motor_start + MOTOR_MUTE_PULSE_US + MOTOR_MUTE_SPIN_DOWN_US;
         window_block_t block = tone_at(captured, motor_audible ? 175.0f : 110.0f);
-        if (motor_mute_drops(until, now)) {
+        if (motor_mute_drops(&motor, now)) {
             gap++;
             muted++;
             continue;
@@ -108,7 +297,8 @@ static void test_one_buzz_and_no_motor_audio(void)
         if (view.vibrate) {
             buzzes++;
             motor_start = now;
-            until = motor_mute_after_on(now);
+            fake.now = now;
+            CHECK(motor_mute_buzz(&motor));
         }
     }
     CHECK(buzzes == 1);
@@ -119,9 +309,14 @@ static void test_one_buzz_and_no_motor_audio(void)
 
 int main(void)
 {
-    test_deadline_after_motor_on();
-    test_deadline_after_motor_off();
     test_no_buzz_drops_nothing();
+    test_tail();
+    test_read_during_pulse();
+    test_late_stop();
+    test_failed_start();
+    test_failed_stop_is_retried();
+    test_failed_retry_scheduling();
+    test_timer_may_fire_at_once();
     test_one_buzz_and_no_motor_audio();
     puts("test_motor_mute: all passed");
     return 0;

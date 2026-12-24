@@ -54,11 +54,14 @@ if (step.window != NULL) {
 
 ## Motor mute
 
+`motor_mute.h` also drives the buzz. The caller passes in the motor switch, the stop timer, the
+clock and a failure report.
+
 ```c
-until = motor_mute_after_on(now);                  /* just before the motor starts */
-/* ... the motor runs ... */
-until = motor_mute_after_off(now);                 /* just after it stops */
-if (motor_mute_drops(until, now)) { }              /* right after each block is read */
+static motor_mute_t motor = {.motor_set = set, .stop_after = arm, .now_us = now, .failed = log_it};
+motor_mute_buzz(&motor);                           /* true when a buzz started */
+motor_mute_stop(&motor);                           /* from the stop timer */
+if (motor_mute_drops(&motor, now())) { }           /* right after each block is read */
 ```
 
 | Muted for | Time |
@@ -71,4 +74,6 @@ The last two count from the real stop.
 
 ## Ownership and threading
 
-The caller owns the detector, the assembler and all buffers. Use each instance from one task.
+The caller owns the detector, the assembler, the motor and all buffers. Use each detector and
+assembler from one task. A motor is shared: buzz from one task, stop from the stop timer, and ask
+`motor_mute_drops()` from any task.

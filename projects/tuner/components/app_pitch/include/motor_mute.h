@@ -4,20 +4,21 @@
 
 /**
  * @file
- * Which capture blocks to leave out because the vibration motor was audible in them.
+ * Buzzes the vibration motor and says which capture blocks to leave out because it was audible.
  *
- * The producer of capture blocks asks, right after each read, whether the block may hold motor
- * noise. The answer comes from a deadline in microseconds of a monotonic clock: the caller keeps
- * it, sets it with motor_mute_after_on() before it starts the motor and with
- * motor_mute_after_off() once it has stopped it, and drops every block whose read ends before it.
- * A deadline of 0 drops nothing.
+ * The state is one deadline in microseconds of a monotonic clock: every block whose read ends
+ * before it may hold motor noise. While the motor runs the deadline is past any time; once it has
+ * stopped, the deadline is the stop plus the tail. A zeroed deadline, before the first buzz, drops
+ * nothing.
  *
  * Audio already queued behind the reader was read before the motor started, so it needs no flush.
  *
- * Plain C using only the standard library. The functions keep no state, so they are safe from any
- * task; sharing the deadline between tasks is up to the caller.
+ * Plain C using only the standard library: the motor, its stop timer and the clock are passed in,
+ * so it builds and is tested on a development machine. motor_mute_buzz() is for one task,
+ * motor_mute_stop() for the stop timer, motor_mute_drops() for any task.
  */
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -34,28 +35,49 @@
 #define MOTOR_MUTE_TAIL_US (MOTOR_MUTE_SPIN_DOWN_US + MOTOR_MUTE_BACKLOG_US)
 
 /**
- * Deadline for a buzz that is about to start.
- *
- * @param now_us The time just before the motor is switched on.
- * @return The end of the pulse plus the tail.
+ * One motor. Initialize it with the four functions, all non-NULL, and leave `until_us` zero; it
+ * is private to the implementation.
  */
-int64_t motor_mute_after_on(int64_t now_us);
+typedef struct {
+    int (*motor_set)(bool on);            /**< Switch the motor. Returns 0 on success. */
+    int (*stop_after)(uint64_t delay_us); /**< Have motor_mute_stop() called once, later. Returns 0 on success. */
+    int64_t (*now_us)(void);              /**< Monotonic clock in microseconds. */
+    /** Told of a failure: `on` is true when a buzz did not start, false when the motor did not stop. */
+    void (*failed)(bool on, int err);
+    _Atomic int64_t until_us; /**< The deadline. */
+} motor_mute_t;
 
 /**
- * Deadline once the motor has been switched off, so a late stop still gets the whole tail.
+ * Vibrate once, without waiting: stop_after() has the motor switched off MOTOR_MUTE_PULSE_US later.
  *
- * @param now_us The time just after the motor was switched off.
- * @return `now_us` plus the tail.
+ * Blocks are dropped from before the motor starts, so none that hears it is kept. Does nothing
+ * while a buzz is running. If the motor or the timer cannot be started, failed() is called and the
+ * motor is switched off with motor_mute_stop().
+ *
+ * @param mute The motor. Must not be NULL.
+ * @return true when a buzz started.
  */
-int64_t motor_mute_after_off(int64_t now_us);
+bool motor_mute_buzz(motor_mute_t *mute);
 
 /**
- * Whether a block must be left out.
+ * Switch the motor off. Call it from the timer armed by stop_after().
  *
- * @param until_us    Deadline from motor_mute_after_on() or motor_mute_after_off(), or 0.
- * @param read_end_us The time the read of the block returned.
- * @return true when the read ended before the deadline.
+ * The tail counts from the real stop, however late that is. A stop that fails is reported and
+ * tried again one pulse later; while the retries run every block is dropped and no other buzz
+ * starts. If a retry cannot be scheduled, capture resumes after the tail and the next buzz may
+ * start, although the motor may still be running.
+ *
+ * @param mute The motor. Must not be NULL.
  */
-bool motor_mute_drops(int64_t until_us, int64_t read_end_us);
+void motor_mute_stop(motor_mute_t *mute);
+
+/**
+ * Whether a block must be left out. Ask right after each read.
+ *
+ * @param mute        The motor. Must not be NULL.
+ * @param read_end_us The time the read of the block returned, on the same clock as now_us().
+ * @return true when the motor is running or the read ended within the tail.
+ */
+bool motor_mute_drops(const motor_mute_t *mute, int64_t read_end_us);
 
 #endif
