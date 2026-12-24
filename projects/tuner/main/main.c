@@ -29,7 +29,10 @@ static const char *TAG = "tuner";
 #define MIC_GAIN_DB 30.0f
 /** Wait after a failed read, in ms, so a broken microphone cannot flood the log. */
 #define READ_RETRY_MS 200
-/** Consecutive failed reads (about 5 s) after which capture gives up. */
+/**
+ * Consecutive failed reads after which capture gives up: about 5 s when reads fail at once, about
+ * 30 s when each one times out.
+ */
 #define READ_MAX_FAILURES 25
 /** Wait in audio_task for data, in ms, before it checks whether capture has ended. */
 #define RECEIVE_TIMEOUT_MS 1000
@@ -452,8 +455,6 @@ void app_main(void)
         ESP_LOGE(TAG, "Tuner screen not created (%d); Recovery RPC remains active", (int)tuner_err);
         return;
     }
-    /* GSP retains the callback context. Device UI/controller live until reboot;
-     * teardown requires quiescing GSP before app_tuner_destroy(), then closing UI. */
     /* From the next reading on, audio_task sends its views to the screen. */
     atomic_store(&screen, application.controller);
     ESP_LOGI(TAG, "Tuner screen ready");
