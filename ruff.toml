@@ -1,5 +1,7 @@
 line-length = 120
 extend-exclude = ["submodule"]
+# The oldest Python the README supports.
+target-version = "py310"
 
 [lint]
 extend-select = ["D"]
