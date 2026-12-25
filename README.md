@@ -58,9 +58,10 @@ Next: [build and run the tuner](projects/tuner/README.md#run-it).
 
 ## Checks
 
-CI runs these on every pull request and every push to `main`. Locally you need clang with its
-LLVM tools, the `esp-mosaico-utils` submodule and the pinned linters. `make lint` and
-`make format` need `clang-format` 18 or later (or `xcrun clang-format` on macOS).
+CI runs `lint`, `test` and `coverage` on every pull request and every push to `main`; `format`
+runs only on your computer. Locally you need clang with its LLVM tools, the `esp-mosaico-utils`
+submodule and the pinned linters. `make lint` and `make format` need `clang-format` 18 or later
+(or `xcrun clang-format` on macOS).
 
 Get the submodule, then install `ruff` and `clang-format` in a venv:
 
@@ -80,9 +81,14 @@ make coverage
 - `lint` checks style and docstrings and changes nothing. `format` rewrites files.
 - `test` runs the Python and C unit tests. CI runs the C tests with both clang and gcc.
 - `coverage` measures C coverage with clang and fails below the minimum.
-- The C tests need no board and no ESP-IDF. They run with address and undefined-behavior
-  sanitizers, and clang also checks Doxygen comments.
-- Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail.
+- The C tests need no board and no ESP-IDF. Warnings are errors, any address or
+  undefined-behavior sanitizer report fails the test, and clang also checks Doxygen comments.
+- Every app needs a `tests/Makefile`, or `make test` and `make coverage` fail. It leaves out the
+  component sources that need ESP-IDF or GSP and includes the shared rules in
+  [`tests/unit.mk`](tests/unit.mk). Every other `.c` file under `components/`, subfolders too,
+  is measured, and a left-out screen controller is too when listed in `CONTROLLER_SRCS`.
+  `coverage` fails if a source to be measured is in no test binary. `make test` builds into a
+  folder named after `CC`, under the app's `tests/build/`.
 - The minimum is `COVERAGE_MIN` in each app's `tests/Makefile`. It only goes up.
 - Coverage uses `xcrun llvm-cov` on macOS, and `clang`, `llvm-profdata` and `llvm-cov`
   elsewhere. Override with `COV_CC`, `LLVM_PROFDATA` and `LLVM_COV` from one LLVM release.

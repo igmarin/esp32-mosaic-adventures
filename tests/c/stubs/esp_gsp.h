@@ -3,9 +3,9 @@
 
 /**
  * @file
- * The part of ESP-GSP that app_tuner.c uses, for host tests. The test that links the
- * controller implements these functions. Real behavior is documented in the component's
- * own esp_gsp.h.
+ * The part of ESP-GSP that app_tuner.c uses, for the host tests. A test of another screen
+ * controller adds what it needs here. A test that links a controller implements these
+ * functions. Real behavior is documented in the component's own esp_gsp.h.
  */
 
 #include <stdbool.h>

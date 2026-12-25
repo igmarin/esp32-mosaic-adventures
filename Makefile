@@ -9,7 +9,7 @@ CLANG_FORMAT := $(shell command -v clang-format 2>/dev/null || echo xcrun clang-
 CLANG_FORMAT_MAJOR = $(shell $(CLANG_FORMAT) --version 2>/dev/null | sed -E -n 's/.*version ([0-9]+).*/\1/p')
 
 # Tracked and new, unignored files. Files deleted from the working tree are skipped.
-FILES := $(shell git ls-files --cached --others --exclude-standard -- '*.py' 'projects/*.c' 'projects/*.h' | while read f; do [ -f "$$f" ] && echo "$$f"; done)
+FILES := $(shell git ls-files --cached --others --exclude-standard -- '*.py' 'projects/*.c' 'projects/*.h' 'tests/*.c' 'tests/*.h' | while read f; do [ -f "$$f" ] && echo "$$f"; done)
 PY_FILES := $(filter %.py,$(FILES))
 # Template components are listed in .clang-format-ignore, which clang-format applies.
 C_FILES := $(filter %.c %.h,$(FILES))

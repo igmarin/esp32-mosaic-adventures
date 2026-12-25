@@ -73,5 +73,7 @@ make -C projects/wake_mac/tests
 make -C projects/wake_mac/tests coverage
 ```
 
-Add a new module to `MODULE_SRCS`, `MODULE_HEADERS` and `MODULE_INCLUDES` in
-[`tests/Makefile`](tests/Makefile). See [Checks](../../README.md#checks).
+New component sources and headers are picked up automatically. In
+[`tests/Makefile`](tests/Makefile), add a new include directory to `MODULE_INCLUDES`, and a source
+that needs ESP-IDF or GSP to the list left out of `MODULE_SRCS`. See
+[Checks](../../README.md#checks).
