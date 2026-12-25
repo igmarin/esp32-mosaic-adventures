@@ -29,9 +29,20 @@ typedef enum {
 static struct {
     int calls[SETTERS];        /**< Calls of each setter since the last forget(). */
     bool fails[SETTERS];       /**< Setters that answer ESP_GSP_ERR_TIMEOUT. */
-    char note[3];              /**< Last note text accepted. */
+    char note[16];             /**< Last note text accepted. */
+    char octave[16];           /**< Last octave text accepted. */
+    char cents[16];            /**< Last cents text accepted. */
+    char hint[16];             /**< Last hint text accepted. */
+    int32_t note_x;            /**< Last x of the note label accepted. */
+    int32_t octave_x;          /**< Last x of the octave label accepted. */
+    int32_t marker_x;          /**< Last x of the marker accepted. */
+    uint32_t note_color;       /**< Last color of the note label accepted. */
+    uint32_t octave_color;     /**< Last color of the octave label accepted. */
+    uint32_t hint_color;       /**< Last color of the hint label accepted. */
+    bool marker_visible;       /**< Last marker visibility accepted. */
     esp_gsp_timer_cb_t tick;   /**< Callback of the live timer, or NULL. */
     void *tick_ctx;            /**< Context of the live timer. */
+    uint32_t period_ms;        /**< Period of the last timer created. */
     int created;               /**< Timers created. */
     bool create_fails;         /**< esp_gsp_timer_create() returns NULL. */
     bool delete_fails;         /**< esp_gsp_timer_delete() fails. */
@@ -47,6 +58,36 @@ static esp_gsp_err_t answer(setter_t setter)
     return fake.fails[setter] ? ESP_GSP_ERR_TIMEOUT : ESP_GSP_OK;
 }
 
+/** Count a text setter and, when it accepts, keep `text` in the `size` bytes at `into`. */
+static esp_gsp_err_t answer_text(setter_t setter, char *into, size_t size, const char *text)
+{
+    const esp_gsp_err_t err = answer(setter);
+    if (err == ESP_GSP_OK) {
+        snprintf(into, size, "%s", text);
+    }
+    return err;
+}
+
+/** Count a position setter and, when it accepts, keep `value` in `into`. */
+static esp_gsp_err_t answer_position(setter_t setter, int32_t *into, int32_t value)
+{
+    const esp_gsp_err_t err = answer(setter);
+    if (err == ESP_GSP_OK) {
+        *into = value;
+    }
+    return err;
+}
+
+/** Count a color setter and, when it accepts, keep `rgb888` in `into`. */
+static esp_gsp_err_t answer_color(setter_t setter, uint32_t *into, uint32_t rgb888)
+{
+    const esp_gsp_err_t err = answer(setter);
+    if (err == ESP_GSP_OK) {
+        *into = rgb888;
+    }
+    return err;
+}
+
 esp_gsp_err_t gsp_tuner_note_set_text(esp_gsp_handle_t gsp, const char *text)
 {
     (void)gsp;
@@ -55,87 +96,76 @@ esp_gsp_err_t gsp_tuner_note_set_text(esp_gsp_handle_t gsp, const char *text)
         fake.during_note = NULL;
         hook();
     }
-    const esp_gsp_err_t err = answer(NOTE_TEXT);
-    if (err == ESP_GSP_OK) {
-        snprintf(fake.note, sizeof fake.note, "%s", text);
-    }
-    return err;
+    return answer_text(NOTE_TEXT, fake.note, sizeof fake.note, text);
 }
 
 esp_gsp_err_t gsp_tuner_octave_set_text(esp_gsp_handle_t gsp, const char *text)
 {
     (void)gsp;
-    (void)text;
-    return answer(OCTAVE_TEXT);
+    return answer_text(OCTAVE_TEXT, fake.octave, sizeof fake.octave, text);
 }
 
 esp_gsp_err_t gsp_tuner_note_set_x(esp_gsp_handle_t gsp, int32_t x)
 {
     (void)gsp;
-    (void)x;
-    return answer(NOTE_X);
+    return answer_position(NOTE_X, &fake.note_x, x);
 }
 
 esp_gsp_err_t gsp_tuner_octave_set_x(esp_gsp_handle_t gsp, int32_t x)
 {
     (void)gsp;
-    (void)x;
-    return answer(OCTAVE_X);
+    return answer_position(OCTAVE_X, &fake.octave_x, x);
 }
 
 esp_gsp_err_t gsp_tuner_note_set_color_rgb888(esp_gsp_handle_t gsp, uint32_t rgb888)
 {
     (void)gsp;
-    (void)rgb888;
-    return answer(NOTE_COLOR);
+    return answer_color(NOTE_COLOR, &fake.note_color, rgb888);
 }
 
 esp_gsp_err_t gsp_tuner_octave_set_color_rgb888(esp_gsp_handle_t gsp, uint32_t rgb888)
 {
     (void)gsp;
-    (void)rgb888;
-    return answer(OCTAVE_COLOR);
+    return answer_color(OCTAVE_COLOR, &fake.octave_color, rgb888);
 }
 
 esp_gsp_err_t gsp_tuner_hint_set_color_rgb888(esp_gsp_handle_t gsp, uint32_t rgb888)
 {
     (void)gsp;
-    (void)rgb888;
-    return answer(HINT_COLOR);
+    return answer_color(HINT_COLOR, &fake.hint_color, rgb888);
 }
 
 esp_gsp_err_t gsp_tuner_cents_set_text(esp_gsp_handle_t gsp, const char *text)
 {
     (void)gsp;
-    (void)text;
-    return answer(CENTS_TEXT);
+    return answer_text(CENTS_TEXT, fake.cents, sizeof fake.cents, text);
 }
 
 esp_gsp_err_t gsp_tuner_marker_set_x(esp_gsp_handle_t gsp, int32_t x)
 {
     (void)gsp;
-    (void)x;
-    return answer(MARKER_X);
+    return answer_position(MARKER_X, &fake.marker_x, x);
 }
 
 esp_gsp_err_t gsp_tuner_marker_set_visible(esp_gsp_handle_t gsp, bool visible)
 {
     (void)gsp;
-    (void)visible;
-    return answer(MARKER_VISIBLE);
+    const esp_gsp_err_t err = answer(MARKER_VISIBLE);
+    if (err == ESP_GSP_OK) {
+        fake.marker_visible = visible;
+    }
+    return err;
 }
 
 esp_gsp_err_t gsp_tuner_hint_set_text(esp_gsp_handle_t gsp, const char *text)
 {
     (void)gsp;
-    (void)text;
-    return answer(HINT_TEXT);
+    return answer_text(HINT_TEXT, fake.hint, sizeof fake.hint, text);
 }
 
 void *esp_gsp_timer_create(esp_gsp_handle_t gsp, uint32_t period_ms, esp_gsp_timer_cb_t cb, void *user_ctx)
 {
     (void)gsp;
-    (void)period_ms;
     if (fake.create_fails) {
         return NULL;
     }
@@ -143,6 +173,7 @@ void *esp_gsp_timer_create(esp_gsp_handle_t gsp, uint32_t period_ms, esp_gsp_tim
     fake.tick = cb;
     fake.tick_ctx = user_ctx;
     fake.created++;
+    fake.period_ms = period_ms;
     return &timer_token;
 }
 
@@ -235,7 +266,8 @@ static void test_timer_lives_with_the_note(void)
     start();
     forget();
     CHECK(show_note("A") == ESP_GSP_OK);
-    CHECK(fake.created == 1 && total_calls() == 0); /* Drawn by the render task, not by show(). */
+    CHECK(fake.created == 1 && total_calls() == 0);    /* Drawn by the render task, not by show(). */
+    CHECK(fake.period_ms > 0 && fake.period_ms <= 25); /* app_tuner.h: drawn within 25 ms. */
     tick();
     CHECK(strcmp(fake.note, "A") == 0);
 
@@ -254,6 +286,33 @@ static void test_timer_lives_with_the_note(void)
     CHECK(show_note("E") == ESP_GSP_OK);
     CHECK(fake.created == 2);
     finish(); /* Destroy with a live timer deletes it. */
+}
+
+/** Each setter gets its own part of the view, for a sharp note and again for silence. */
+static void test_every_value_reaches_its_setter(void)
+{
+    start();
+    const tuner_view_t view = {.has_note = true, .note = "F#", .octave = 3, .cents = 12, .hint = TUNER_HINT_DOWN};
+    CHECK(app_tuner_show(tuner, &view) == ESP_GSP_OK);
+    tick();
+    CHECK(strcmp(fake.note, "F#") == 0 && strcmp(fake.octave, "3") == 0);
+    CHECK(strcmp(fake.cents, "+12 cents") == 0 && strcmp(fake.hint, "TUNE DOWN") == 0);
+    CHECK(fake.note_color == TUNER_SCREEN_COLOR_NEAR && fake.octave_color == TUNER_SCREEN_COLOR_NEAR &&
+          fake.hint_color == TUNER_SCREEN_COLOR_NEAR);
+    CHECK(fake.marker_x == TUNER_SCREEN_MARKER_X_CENTER + 48 && fake.marker_visible); /* 4 px per cent. */
+    /* The label positions themselves are tested in test_screen.c. */
+    const tuner_screen_t placed = tuner_screen_unpack(tuner_screen_pack(&view));
+    CHECK(fake.note_x == placed.note_x && fake.octave_x == placed.octave_x && placed.note_x != placed.octave_x);
+
+    CHECK(show_silence() == ESP_GSP_OK);
+    tick();
+    CHECK(strcmp(fake.note, " ") == 0 && strcmp(fake.octave, " ") == 0);
+    CHECK(strcmp(fake.cents, " ") == 0 && strcmp(fake.hint, "Play a string") == 0);
+    CHECK(fake.note_color == TUNER_SCREEN_COLOR_IDLE && fake.octave_color == TUNER_SCREEN_COLOR_IDLE &&
+          fake.hint_color == TUNER_SCREEN_COLOR_IDLE);
+    CHECK(fake.marker_x == TUNER_SCREEN_MARKER_X_CENTER && !fake.marker_visible);
+    CHECK(fake.note_x == TUNER_SCREEN_NOTE_X_IDLE && fake.octave_x == TUNER_SCREEN_OCTAVE_X_IDLE);
+    finish();
 }
 
 /** A value whose setter failed is sent again; the ones that were accepted are not. */
@@ -447,6 +506,7 @@ int main(void)
 {
     test_silence_has_no_timer();
     test_timer_lives_with_the_note();
+    test_every_value_reaches_its_setter();
     test_failed_value_is_sent_again();
     test_failed_color_is_sent_again();
     test_every_failed_value_is_sent_again();

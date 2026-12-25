@@ -71,6 +71,7 @@ static void test_edges(void)
 {
     CHECK(settle(detune(110.0f, 3.0f)).hint == TUNER_HINT_IN_TUNE);
     CHECK(settle(detune(110.0f, 4.0f)).hint == TUNER_HINT_DOWN);
+    CHECK(settle(detune(110.0f, -3.0f)).hint == TUNER_HINT_IN_TUNE);
     CHECK(settle(detune(110.0f, -4.0f)).hint == TUNER_HINT_UP);
 }
 
@@ -156,11 +157,12 @@ static void test_one_outlier(void)
     }
 }
 
-/** The median ignores one reading an octave high in any position of the window. */
+/** The median ignores one reading an octave high or low in any position of the window. */
 static void test_octave_outlier_each_position(void)
 {
-    const float seq[][3] = {{220.0f, 110.0f, 110.0f}, {110.0f, 220.0f, 110.0f}, {110.0f, 110.0f, 220.0f}};
-    for (int s = 0; s < 3; s++) {
+    const float seq[][3] = {{220.0f, 110.0f, 110.0f}, {110.0f, 220.0f, 110.0f}, {110.0f, 110.0f, 220.0f},
+                            {55.0f, 110.0f, 110.0f},  {110.0f, 55.0f, 110.0f},  {110.0f, 110.0f, 55.0f}};
+    for (size_t s = 0; s < sizeof seq / sizeof seq[0]; s++) {
         tuner_model_t m;
         tuner_model_init(&m);
         tuner_view_t v = {0};

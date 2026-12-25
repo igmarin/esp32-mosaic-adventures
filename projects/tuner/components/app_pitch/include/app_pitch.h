@@ -67,9 +67,10 @@ void app_pitch_decimate(app_pitch_t *pitch, const int16_t *stereo, size_t frames
  * @return true when the window holds one clear note that is loud enough; false for
  *         silence, noise, a tone outside the range, a window holding a NaN or infinite
  *         sample, or anything else without a clear pitch. Below 70 Hz (first pass) a reading
- *         also needs RMS 0.012 and clarity 0.90 (clarity is not required from RMS 0.05 up), so
- *         quiet room noise near 50 Hz is not a note; quiet bass decay tails there end a little
- *         sooner. A steady hum that passes these thresholds has a clear pitch and is reported.
+ *         also needs RMS 0.012 and clarity 0.90 (from RMS 0.05 up only the usual 0.8 clarity
+ *         applies), so quiet room noise near 50 Hz is not a note; quiet bass decay tails there
+ *         end a little sooner. A steady hum that passes these thresholds has a clear pitch and
+ *         is reported.
  */
 bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], float *hz);
 
@@ -82,8 +83,9 @@ bool app_pitch_detect(app_pitch_t *pitch, const float window[APP_PITCH_WINDOW], 
  * @param rms     Receives the RMS of the last window (full scale is 1); 0 when that window held a
  *                NaN or infinite sample. Owned by the caller. Must not be NULL.
  * @param clarity Receives the clarity of the first-pass peak, 0 to 1, the value compared with
- *                the clarity threshold. It is 0 when no peak was computed (quiet or non-finite
- *                window, or no peak). Owned by the caller. Must not be NULL.
+ *                the clarity threshold. It is 0 when no peak in range was found (quiet or
+ *                non-finite window, no peak, or a tone above the range); a window rejected for
+ *                low clarity still reports its value. Owned by the caller. Must not be NULL.
  */
 void app_pitch_levels(const app_pitch_t *pitch, float *rms, float *clarity);
 

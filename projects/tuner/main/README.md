@@ -40,12 +40,12 @@ sequenceDiagram
     participant C as capture_task
     participant M as Motor
     participant T as esp_timer
-    A->>C: motor flag and mute deadline
+    A->>C: deadline = motor running
     A->>M: on
     A->>T: start 80 ms timer
     Note over C: reads and drops every block
     T->>M: off
-    T->>C: new deadline, clear motor flag
+    T->>C: deadline = stop + tail
     Note over C: drops until the deadline
     C->>A: next block, with the gap count
     Note over A: restarts the window
@@ -55,7 +55,8 @@ The first new reading comes about 0.56 s after the buzz starts.
 Each buzz that starts logs `In tune: buzz`.
 A buzz request during a buzz is ignored. Blocks already in the buffer were captured before the
 motor started, so they are analyzed. The times are in
-[motor mute](../components/app_pitch/README.md#motor-mute). The acceptance check on the board is
+[motor mute](../components/app_pitch/README.md#motor-mute), which holds the sequence and its
+retries; `main.c` passes it the ESP calls and logs. The acceptance check on the board is
 pending ([#7](https://github.com/igmarin/esp32-mosaic-adventures/issues/7)).
 
 ## Startup order

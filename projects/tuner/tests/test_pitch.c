@@ -172,6 +172,20 @@ static void test_quiet_clean_low_tone_rejected(void)
     CHECK(!found);
 }
 
+/** A low tone loud enough but not clear is not a note: the clarity half of the rule below 70 Hz. */
+static void test_unclear_low_tone_rejected(void)
+{
+    float window[APP_PITCH_WINDOW];
+    float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
+    noisy_sine(window, 53.0f, 0.020f, 0.4f * 0.020f, 45);
+    const bool found = app_pitch_detect(pitch, window, &hz);
+    app_pitch_levels(pitch, &rms, &clarity);
+    printf("test_unclear_low_tone_rejected: RMS %.4f, clarity %.3f\n", rms, clarity);
+    CHECK(rms >= 0.012f && rms < 0.05f);
+    CHECK(clarity >= 0.82f && clarity <= 0.88f);
+    CHECK(!found);
+}
+
 /** A bass E1 pluck at a level measured on the board (RMS about 0.03) is still found. */
 static void test_bass_pluck_realistic_level(void)
 {
@@ -190,19 +204,19 @@ static void test_bass_pluck_realistic_level(void)
     CHECK(err <= 3.0f);
 }
 
-/** The low-frequency gate must not touch notes above 70 Hz: a quiet A2 is still found. */
+/** The low-frequency gate must not touch notes above 70 Hz: a quiet low E (E2) is still found. */
 static void test_quiet_guitar_note_above_gate(void)
 {
     float window[APP_PITCH_WINDOW];
     float hz = 0.0f, rms = 0.0f, clarity = 0.0f;
-    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 110.0f, 150.0f, 20.0f, 8);
+    pluck(window, APP_PITCH_WINDOW, APP_PITCH_RATE_HZ, 82.407f, 150.0f, 20.0f, 8);
     const float scale = 0.006f / window_rms(window);
     for (size_t i = 0; i < APP_PITCH_WINDOW; i++) {
         window[i] *= scale;
     }
     CHECK(app_pitch_detect(pitch, window, &hz));
     app_pitch_levels(pitch, &rms, &clarity);
-    const float err = fabsf(cents_between(hz, 110.0f));
+    const float err = fabsf(cents_between(hz, 82.407f));
     printf("test_quiet_guitar_note_above_gate: RMS %.4f, clarity %.3f, error %.2f cents (limit 3)\n", rms, clarity,
            err);
     CHECK(err <= 3.0f);
@@ -306,6 +320,25 @@ static void test_decimate_rejects_alias(void)
     float rms = sqrtf(sum / APP_PITCH_WINDOW);
     printf("test_decimate_rejects_alias: output RMS %.5f (limit 0.005)\n", rms);
     CHECK(rms < 0.005f);
+    app_pitch_destroy(fresh);
+}
+
+/** Only the left channel is analyzed: whatever is on the right never reaches the window. */
+static void test_decimate_ignores_right_channel(void)
+{
+    enum { FRAMES = 480 };
+    int16_t stereo[2 * FRAMES];
+    float out[FRAMES / 6];
+    for (size_t i = 0; i < FRAMES; i++) {
+        stereo[2 * i] = 0;
+        stereo[2 * i + 1] = 16000;
+    }
+    app_pitch_t *fresh = app_pitch_create();
+    CHECK(fresh != NULL);
+    app_pitch_decimate(fresh, stereo, FRAMES, out);
+    for (size_t i = 0; i < FRAMES / 6; i++) {
+        CHECK(out[i] == 0.0f);
+    }
     app_pitch_destroy(fresh);
 }
 
@@ -427,12 +460,14 @@ int main(void)
     test_bass_pluck_realistic_level();
     test_room_hum_rejected();
     test_quiet_clean_low_tone_rejected();
+    test_unclear_low_tone_rejected();
     test_levels_before_detect();
     test_levels_loud_pluck();
     test_levels_quiet_window();
     test_levels_noise();
     test_decimate();
     test_decimate_rejects_alias();
+    test_decimate_ignores_right_channel();
     test_destroy_null();
     test_below_range();
     test_nan_window();

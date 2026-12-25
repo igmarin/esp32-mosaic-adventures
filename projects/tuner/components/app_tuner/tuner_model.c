@@ -44,21 +44,20 @@ static void push(tuner_model_t *model, float hz)
     model->recent[model->count++] = hz;
 }
 
-/** View of the stored readings. Sets `*midi` and `*cents` for the caller's arming logic. */
-static tuner_view_t make_view(const tuner_model_t *model, int *midi, int *cents)
+/** View of the stored readings. Sets `*midi` for the caller's arming logic. */
+static tuner_view_t make_view(const tuner_model_t *model, int *midi)
 {
     double position = 69.0 + 12.0 * log2((double)shown_hz(model) / 440.0);
     *midi = (int)lround(position);
-    *cents = (int)lround((position - *midi) * 100.0);
 
     /* MIDI 60 is C4; floor keeps the octave right below MIDI 0 too. */
     tuner_view_t view = {.has_note = true, .octave = (int)floor(*midi / 12.0) - 1};
     strcpy(view.note, NOTE_NAMES[((*midi % 12) + 12) % 12]);
-    view.cents = *cents;
-    if (abs(*cents) <= TUNER_IN_TUNE_CENTS) {
+    view.cents = (int)lround((position - *midi) * 100.0);
+    if (abs(view.cents) <= TUNER_IN_TUNE_CENTS) {
         view.hint = TUNER_HINT_IN_TUNE;
     } else {
-        view.hint = *cents < 0 ? TUNER_HINT_UP : TUNER_HINT_DOWN;
+        view.hint = view.cents < 0 ? TUNER_HINT_UP : TUNER_HINT_DOWN;
     }
     return view;
 }
@@ -66,7 +65,6 @@ static tuner_view_t make_view(const tuner_model_t *model, int *midi, int *cents)
 tuner_view_t tuner_model_update(tuner_model_t *model, bool detected, float hz)
 {
     int midi = 0;
-    int cents = 0;
 
     /* isfinite() also rejects NaN; an infinite frequency would make lround() undefined in make_view(). */
     if (!detected || !isfinite(hz) || hz <= 0.0f) {
@@ -79,17 +77,17 @@ tuner_view_t tuner_model_update(tuner_model_t *model, bool detected, float hz)
         if (model->count == 0) {
             return (tuner_view_t){.hint = TUNER_HINT_NONE, .octave = -1};
         }
-        return make_view(model, &midi, &cents);
+        return make_view(model, &midi);
     }
 
     model->misses = 0;
     push(model, hz);
-    tuner_view_t view = make_view(model, &midi, &cents);
+    tuner_view_t view = make_view(model, &midi);
 
     /* Arming and vibration use only a full median. The newest reading alone is unsettled, so a
      * stray one after silence must neither re-arm nor change the note we compare against. */
     if (model->count == MEDIAN_SIZE) {
-        if (midi != model->last_midi || abs(cents) > REARM_CENTS) {
+        if (midi != model->last_midi || abs(view.cents) > REARM_CENTS) {
             model->armed = true;
         }
         model->last_midi = midi;

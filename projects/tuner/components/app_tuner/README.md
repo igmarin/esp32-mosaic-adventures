@@ -62,5 +62,6 @@ The headers in `include/` have the full contracts. The main points:
 The note and octave are placed from the ink widths of DejaVu Sans Bold, in tables in
 `tuner_screen.c`, so the pair stays centered. `tests/test_tuner_scene.py` at the repository root
 fails when the tables do not match the font, and prints the rows to paste. It also checks the
-label colors in `ui/main.json` for 4.5:1 contrast. `projects/tuner/tests/test_screen.c` checks the
-colors set at run time.
+label colors in `ui/main.json` for 4.5:1 contrast, that each `font_charset` holds every character
+the code sends, and that the drawn scale matches the marker positions.
+`projects/tuner/tests/test_screen.c` checks the colors set at run time.

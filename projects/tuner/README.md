@@ -78,8 +78,9 @@ from below while the readings were logged.
 | Guitar | B | B3, 246.9 Hz | B3 |
 | Guitar | E | E4, 329.6 Hz | E4 |
 
-- Analysis of one window takes about 11 ms, 21 ms at most (limit 64 ms). With the screen
-  update included (#6), the longest reading while bass strings sounded took 19.0 ms.
+- Analysis of one window takes about 11 ms, 21 ms at most (limit 64 ms). With the note rules
+  and handing the view to the screen included (#6), not the drawing, the longest reading while
+  bass strings sounded took 19.0 ms.
 - No audio was lost in about two hours of logging.
 - The quiet room reads RMS 0.004 to 0.010, above the 0.003 level threshold, so the
   clarity threshold rejects most room noise.

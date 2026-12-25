@@ -7,8 +7,7 @@
  * Every SCRIPT_STEP_MS the loop moves to the next state: silence, A2 in tune (green), A2 flat by
  * 12 cents (yellow), A2 sharp by 40 cents (red), F#3 flat by 5 cents (a two-character note), the
  * bass's low E (E1) 8 cents sharp and the guitar's high E (E4) 2 cents flat. Every state with a
- * note has its own offset, so each draws a different marker position for the screenshot
- * scenario to wait on.
+ * note has its own offset, so each draws a different marker position.
  */
 #include <math.h>
 #include <stdbool.h>

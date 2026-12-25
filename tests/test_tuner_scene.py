@@ -3,7 +3,8 @@
 `tuner_screen.c` centers the note and octave labels with glyph-width tables. Here the
 widths are read again from the font and sizes named in `ui/main.json`, so changing
 either fails until the tables are regenerated: the failure message holds the new rows.
-The scene's text colors are checked against its background too.
+The scene's text colors are checked against its background too, each label's font_charset
+against the text the C code sends it, and the drawn scale against the marker's positions.
 """
 
 import json
@@ -17,6 +18,7 @@ COMPONENT = Path(__file__).resolve().parent.parent / "projects/tuner/components/
 SCENE_DIR = COMPONENT / "ui"
 SCREEN_C = COMPONENT / "tuner_screen.c"
 SCREEN_H = COMPONENT / "include/tuner_screen.h"
+MODEL_C = COMPONENT / "tuner_model.c"
 
 
 class Font:
@@ -104,6 +106,7 @@ def contrast(first, second):
     """Return the WCAG contrast ratio of two "#RRGGBB" colors."""
 
     def luminance(color):
+        """Return the WCAG relative luminance of a "#RRGGBB" color."""
         channels = (int(color[at : at + 2], 16) / 255 for at in (1, 3, 5))
         linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
         return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
@@ -135,6 +138,50 @@ class TunerSceneTest(unittest.TestCase):
                     f"\n{table} in tuner_screen.c does not match the {label} label "
                     f"({labels[label]['font']} at {size} px). Expected rows: {rows}",
                 )
+
+    def test_charsets_hold_every_character_the_code_sends(self):
+        """A character missing from a label's font_charset is not drawn correctly."""
+        screen = SCREEN_C.read_text(encoding="utf-8")
+        names = re.search(r"NOTE_NAMES\[12\] = \{(.*?)\};", MODEL_C.read_text(encoding="utf-8"))
+        hints = re.findall(r'return "([^"]*)";', screen[screen.index("*tuner_screen_hint_text(") :])
+        self.assertEqual(len(hints), 4)
+        zero, offset = re.search(r'cents == 0 \? "([^"]*)" : "([^"]*)"', screen).groups()
+        cents = [offset.replace("%+d", f"{value:+d}") for value in range(-50, 51) if value]
+        sent = {
+            "note": [*re.findall(r'"([^"]*)"', names.group(1)), " "],
+            "octave": ["0123456789", " "],
+            "cents": [zero, *cents, " "],
+            "hint": hints,
+        }
+        labels = {item.get("name"): item for item in scene()["objects"]}
+        for name, texts in sent.items():
+            with self.subTest(label=name):
+                missing = set("".join(texts)) - set(labels[name]["font_charset"])
+                self.assertEqual(missing, set(), f"add them to the font_charset of {name}")
+
+    def test_marker_scale_matches_the_constants(self):
+        """The marker's range, the track and the five ticks match the header's marker positions."""
+        header = SCREEN_H.read_text(encoding="utf-8")
+        low, center, high = (
+            int(re.search(rf"#define TUNER_SCREEN_MARKER_X_{name} (\d+)", header).group(1))
+            for name in ("MIN", "CENTER", "MAX")
+        )
+        objects = scene()["objects"]
+        marker = next(item for item in objects if item.get("name") == "marker")
+        self.assertEqual(marker["x"], {"default": center, "min": low, "max": high})
+        half = marker["w"] // 2
+        bars = [item for item in objects if item["type"] == "container" and item is not marker]
+        track = max(bars, key=lambda item: item["w"])
+        self.assertEqual((track["x"], track["x"] + track["w"]), (low + half, high + half))
+        ticks = sorted((item for item in bars if item is not track), key=lambda item: item["x"])
+        self.assertEqual(len(ticks), 5)
+        # The end ticks are flush with the track's ends; the inner three are centered on their offsets.
+        self.assertEqual((ticks[0]["x"], ticks[-1]["x"] + ticks[-1]["w"]), (low + half, high + half))
+        self.assertEqual(
+            [tick["x"] + tick["w"] // 2 for tick in ticks[1:-1]],
+            [x + half for x in ((low + center) // 2, center, (center + high) // 2)],
+        )
+        self.assertIs(max(ticks, key=lambda item: item["h"]), ticks[2], "0 cents has the tallest tick")
 
     def test_text_colors_are_readable(self):
         """Every label is at least 4.5:1 on the background."""

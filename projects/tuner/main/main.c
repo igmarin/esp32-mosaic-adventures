@@ -29,7 +29,10 @@ static const char *TAG = "tuner";
 #define MIC_GAIN_DB 30.0f
 /** Wait after a failed read, in ms, so a broken microphone cannot flood the log. */
 #define READ_RETRY_MS 200
-/** Consecutive failed reads (about 5 s) after which capture gives up. */
+/**
+ * Consecutive failed reads after which capture gives up: about 5 s when reads fail at once, about
+ * 30 s when each one times out.
+ */
 #define READ_MAX_FAILURES 25
 /** Wait in audio_task for data, in ms, before it checks whether capture has ended. */
 #define RECEIVE_TIMEOUT_MS 1000
@@ -39,6 +42,10 @@ static const char *TAG = "tuner";
 #define CLEAR_PERIOD_MS 64
 /** Readings after which each task logs its stack high-water mark once. */
 #define STACK_REPORT_READINGS 100
+_Static_assert(BSP_AUDIO_DEFAULT_SAMPLE_RATE == 6 * APP_PITCH_RATE_HZ && BSP_AUDIO_DEFAULT_BITS_PER_SAMPLE == 16 &&
+                   BSP_AUDIO_DEFAULT_CHANNELS == 2,
+               "window_assembler reads 48 kHz, 16-bit stereo");
+
 /** Capture stack in bytes: small locals, the buffer is on the heap. */
 #define CAPTURE_STACK_BYTES 4096
 /** Audio stack in bytes: small locals, but logging floats needs room. */
@@ -90,65 +97,44 @@ static _Atomic(app_tuner_handle_t) screen;
 
 /** Stops the motor at the end of a buzz. NULL when there are no buzzes; set before the audio tasks start. */
 static esp_timer_handle_t motor_off_timer;
-/** True from just before the motor is switched on until motor_off() has switched it off. */
-static atomic_bool motor_running;
-/**
- * The motor_mute deadline in esp_timer µs, 0 before the first buzz. capture_task drops the blocks
- * whose read ends before it, and every block while motor_running is set. Written by audio_task and
- * then by motor_off(), never both at once: audio_task starts no buzz while motor_running is set.
- */
-static _Atomic int64_t mute_until_us;
 
-/**
- * Switch the motor off. Runs in the esp_timer task, MOTOR_MUTE_PULSE_US after buzz(); buzz() also
- * calls it from audio_task when the start fails, with no timer armed.
- *
- * A stop that fails is logged and tried again one pulse later; while the retries run the microphone
- * stays muted and no other buzz starts. If a retry cannot be scheduled, capture resumes and the next
- * buzz may start, although the motor may still be running.
- *
- * @param arg Unused.
- */
+/** motor_mute's stop_after(): arm motor_off_timer. */
+static int motor_stop_after(uint64_t delay_us)
+{
+    return esp_timer_start_once(motor_off_timer, delay_us);
+}
+
+/** motor_mute's failed(): log which half of a buzz did not work. */
+static void motor_failed(bool on, int err)
+{
+    if (on) {
+        ESP_LOGW(TAG, "Buzz failed (0x%x)", err);
+    } else {
+        ESP_LOGE(TAG, "Motor not stopped (0x%x)", err);
+    }
+}
+
+/** The motor: audio_task buzzes it, motor_off() stops it, capture_task asks what to drop. */
+static motor_mute_t motor = {
+    .motor_set = bsp_motor_set,
+    .stop_after = motor_stop_after,
+    .now_us = esp_timer_get_time,
+    .failed = motor_failed,
+};
+
+/** motor_off_timer callback, in the esp_timer task. */
 static void motor_off(void *arg)
 {
     (void)arg;
-    const esp_err_t err = bsp_motor_set(false);
-    /* The tail counts from the real stop, however late the timer runs. */
-    atomic_store(&mute_until_us, motor_mute_after_off(esp_timer_get_time()));
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Motor not stopped (0x%x)", err);
-        if (esp_timer_start_once(motor_off_timer, MOTOR_MUTE_PULSE_US) == ESP_OK) {
-            return; /* motor_running stays set, so capture stays muted until the next attempt. */
-        }
-    }
-    atomic_store(&motor_running, false);
+    motor_mute_stop(&motor);
 }
 
-/**
- * Vibrate once, without waiting: a one-shot timer switches the motor off.
- *
- * The microphone deadline is published before the motor starts, so no block that hears it is kept.
- * Does nothing without a motor or while a buzz is running. A failure is logged and switches the
- * motor off with motor_off(). Call only from audio_task.
- */
+/** Vibrate once, without waiting. Does nothing without a motor. Call only from audio_task. */
 static void buzz(void)
 {
-    if (motor_off_timer == NULL || atomic_load(&motor_running)) {
-        return;
+    if (motor_off_timer != NULL && motor_mute_buzz(&motor)) {
+        ESP_LOGI(TAG, "In tune: buzz");
     }
-    atomic_store(&motor_running, true);
-    atomic_store(&mute_until_us, motor_mute_after_on(esp_timer_get_time()));
-    esp_err_t err = bsp_motor_set(true);
-    if (err == ESP_OK) {
-        err = esp_timer_start_once(motor_off_timer, MOTOR_MUTE_PULSE_US);
-    }
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "Buzz failed (0x%x)", err);
-        /* Never leave it on without a timer to stop it. It may have run, so this mutes the tail. */
-        motor_off(NULL);
-        return;
-    }
-    ESP_LOGI(TAG, "In tune: buzz");
 }
 
 /**
@@ -175,8 +161,8 @@ static void motor_start(void)
  *
  * The stream buffer has one writer, so the free space can only grow between the check and the send:
  * a block is sent whole or not at all. When there is no room, the block is dropped and counted.
- * Blocks read while motor_running is set, or whose read ends before mute_until_us, may hold motor
- * noise: they are read, so the I2S queue drains, and dropped, counted as muted too. The counts
+ * Blocks that motor_mute_drops() names may hold motor noise: they are read, so the I2S queue
+ * drains, and dropped, counted as muted too. The counts
  * travel in the header of the next block that is sent (see window_block_t). A failed
  * read also counts as a lost block. After READ_MAX_FAILURES failed reads in a row the task ends
  * with one error. Setup failure also ends only this task, so Recovery stays reachable. The task
@@ -231,9 +217,7 @@ static void capture_task(void *arg)
             continue;
         }
         failures = 0;
-        /* The flag first: once it reads false, the deadline set by motor_off() is visible. It covers
-         * a stop timer that runs later than the deadline set before the pulse. */
-        if (atomic_load(&motor_running) || motor_mute_drops(atomic_load(&mute_until_us), esp_timer_get_time())) {
+        if (motor_mute_drops(&motor, esp_timer_get_time())) {
             gap++;
             muted++;
             continue;
@@ -471,8 +455,6 @@ void app_main(void)
         ESP_LOGE(TAG, "Tuner screen not created (%d); Recovery RPC remains active", (int)tuner_err);
         return;
     }
-    /* GSP retains the callback context. Device UI/controller live until reboot;
-     * teardown requires quiescing GSP before app_tuner_destroy(), then closing UI. */
     /* From the next reading on, audio_task sends its views to the screen. */
     atomic_store(&screen, application.controller);
     ESP_LOGI(TAG, "Tuner screen ready");
