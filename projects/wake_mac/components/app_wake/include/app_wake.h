@@ -64,10 +64,10 @@ void app_wake_show(const wake_status_t *status);
 bool app_wake_paused(void);
 
 /**
- * Most recent error from a GSP setter the controller called. Callable from any task; meant for
- * diagnostics such as the simulator's report.
+ * Most recent error from a GSP setter the controller called, or from deleting the timer of a
+ * failed start. Callable from any task; meant for diagnostics such as the simulator's report.
  *
- * @return ESP_GSP_OK when no setter has failed since app_wake_start().
+ * @return ESP_GSP_OK when none of these has failed since app_wake_start().
  */
 esp_gsp_err_t app_wake_last_error(void);
 

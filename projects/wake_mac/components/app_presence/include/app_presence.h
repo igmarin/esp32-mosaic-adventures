@@ -32,7 +32,7 @@ typedef void (*app_presence_reading_cb_t)(const presence_reading_t *reading);
 typedef struct {
     uint32_t poll_ms;                     /**< Time between reads; at least one tick, at most 500 ms. */
     uint32_t away_ms;                     /**< Time without motion before away; at least 2 s. */
-    uint32_t warmup_ms;                   /**< Time after the sensor starts in which motion is ignored. */
+    uint32_t warmup_ms;                   /**< Time motion is ignored after the first good read and after no sensor. */
     app_presence_reading_cb_t on_reading; /**< Called after each read; NULL to only log. */
 } app_presence_config_t;
 

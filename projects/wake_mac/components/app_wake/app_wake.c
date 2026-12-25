@@ -29,7 +29,7 @@ static struct {
     void *ctx;                    /**< Passed to `on_pair`. */
     atomic_uint_least32_t status; /**< Latest packed status from app_wake_show(). */
     atomic_bool paused;           /**< Toggled by the pause button. */
-    atomic_int last_error;        /**< Most recent failed GSP setter, or ESP_GSP_OK. */
+    atomic_int last_error;        /**< Last error of a GSP setter or of a failed start's timer delete. */
     uint32_t shown;               /**< Packed status on screen, plus SHOWN_PAUSED, or SHOWN_NONE. */
     bool draw_failed;             /**< A setter failed in the current draw(). */
 } screen_state;

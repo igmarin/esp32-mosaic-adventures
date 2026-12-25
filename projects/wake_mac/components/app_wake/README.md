@@ -48,11 +48,16 @@ The headers in `include/` have the full contracts. Watch for these:
 - A full redraw queues over 20 GSP commands, so `sdkconfig.application.defaults` sets
   `CONFIG_ESP_GSP_QUEUE_DEPTH` to 64 (default 24). Changing defaults does not change an existing
   `build/sdkconfig`: delete it once.
-- A character missing from a label's `font_charset` is not drawn. Add it in `ui/main.json` when a
-  text changes.
+- A character missing from a label's `font_charset` is not drawn correctly (it can show as "?").
+  Add it in `ui/main.json` when a text changes.
 
 ## Parts
 
 `wake_screen.c` picks texts and colors (tests check a contrast of at least 4.5:1), `app_wake.c`
 draws them, and `ui/main.json` is the scene, with fonts and their license in `ui/fonts/`.
 `host/` is the simulator, which steps through scripted states.
+
+`../../tests/` runs `app_wake.c` against a fake GSP, buttons included. `tests/test_wake_scene.py`
+at the repository root checks the scene: each `font_charset` against the texts in `wake_screen.c`,
+and the pause positions, background and pressed color against `wake_screen.h`. Neither proves the
+buttons or glyphs on the board.

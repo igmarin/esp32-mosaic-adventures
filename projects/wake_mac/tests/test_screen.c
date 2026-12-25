@@ -66,6 +66,11 @@ static void test_presence(void)
     CHECK(strcmp(screen.presence_text, "Present") == 0);
     CHECK(screen.background == WAKE_SCREEN_COLOR_BG);
     CHECK(screen.button_color == WAKE_SCREEN_COLOR_BUTTON);
+    CHECK(screen.title_color == WAKE_SCREEN_COLOR_TEXT);
+    CHECK(screen.presence_color == WAKE_SCREEN_COLOR_TEXT);
+    CHECK(screen.notice_color == WAKE_SCREEN_COLOR_WARN);
+    CHECK(screen.wake_color == WAKE_SCREEN_COLOR_MUTED);
+    CHECK(screen.button_text_color == WAKE_SCREEN_COLOR_MUTED);
 
     screen = screen_for(WAKE_LINK_CONNECTED, WAKE_PRESENCE_NO_SENSOR, false);
     CHECK(strcmp(screen.presence_text, "No sensor") == 0);

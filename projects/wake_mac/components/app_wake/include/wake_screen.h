@@ -10,8 +10,8 @@
  * packed into one 32-bit word so the controller can pass it between tasks through a single
  * atomic. Every function is pure and may be called from any task.
  *
- * The texts must stay inside the `font_charset` of their label in `ui/main.json`, or a character
- * is silently not drawn.
+ * The texts must stay inside the `font_charset` of their label in `ui/main.json`: a character
+ * missing from it is not drawn correctly (it can show as "?").
  */
 
 #include <stdbool.h>
