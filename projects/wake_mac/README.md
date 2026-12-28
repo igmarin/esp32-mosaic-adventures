@@ -36,7 +36,7 @@ other. The app uses no Wi-Fi or accounts and stores no configuration. Its
 
 | Task | Issue |
 |---|---|
-| Test whether a Bluetooth keyboard can wake the Mac | [#26](https://github.com/igmarin/esp32-mosaic-adventures/issues/26) |
+| Finish the [Bluetooth keyboard test](../../docs/superpowers/specs/2026-12-22-wake-mac-design.md#bluetooth-keyboard-test): it turns the display on but does not wake a sleeping Mac; more tries after an hour without use are left | [#26](https://github.com/igmarin/esp32-mosaic-adventures/issues/26) |
 | Measure the motion sensor | [#27](https://github.com/igmarin/esp32-mosaic-adventures/issues/27) |
 | Check the sensor reading on the board | [#29](https://github.com/igmarin/esp32-mosaic-adventures/issues/29) |
 | Send the wake key | [#30](https://github.com/igmarin/esp32-mosaic-adventures/issues/30) |
