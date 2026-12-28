@@ -69,7 +69,7 @@ only if a key was sent and that log names the board, or the display stayed off.
 |---|---|
 | 1. Display off, Mac awake and locked | 10 of 10 turned it on, 0.12 to 0.24 s after the key (median 0.16 s) |
 | 2. System asleep (`pmset sleepnow`) | 0 of 2 rounds woke it. The keys pressed on the board were never sent: there was no connection |
-| 3. Reconnects by itself after a restart | Once: connected 2.3 s after the board started. Ten tries are pending |
+| 3. Reconnects by itself after a restart | 2 of 2. The one with a complete log connected 2.3 s after the board started. The owner accepted two tries instead of ten |
 | 3. Works after an hour without use | Once: after 1 h 40 min without a key, with no disconnection in the log, the next key turned the display on. Ten tries are pending |
 | 4. Text field focused | 10 of 10 keys reached the field and nothing was typed |
 
@@ -78,9 +78,9 @@ only if a key was sent and that log names the board, or the display stayed off.
   can be sent. A third round is not counted: the Mac was woken by its own input before it slept. We
   stopped there instead of doing ten.
 - After those three rounds the board reconnected by itself, about 1 to 8 s after the Mac was awake.
-- **Reconnecting can turn the display on without a key.** It happened in the one restart seen with
-  the display off: macOS named "Bluetooth LE HID Activity" as the cause. A restart of the board can
-  therefore wake the display, and so might coming back into range, which was not tested.
+- **Reconnecting turns the display on without a key.** It happened in both restarts done with the
+  display off: macOS named "Bluetooth LE HID Activity" as the cause. A connection that drops and
+  comes back without a restart might do the same; that was not tested.
 - **The fallback works:** in the 12 tries where no key was sent, `caffeinate -u` turned the display
   on every time.
 - **Memory** with Bluetooth, the screen and ESP-Iris running: 200,119 bytes of internal RAM free
@@ -129,7 +129,7 @@ If we use it:
 
 ## Risks, most serious first
 
-1. Reconnecting over Bluetooth can turn the display on when nobody arrives. Seen once; how often it happens is not measured.
+1. Reconnecting over Bluetooth can turn the display on when nobody arrives. It happened in both restarts tested; a dropped connection without a restart is not tested.
 2. The PIR may trigger on its own or not reach the chair. Measured first.
 3. Bluetooth, the screen and ESP-Iris share memory and radio time. Checked when they are joined.
 
@@ -143,4 +143,4 @@ If we use it:
 
 - Turning the display on is enough for version 1; waking from system sleep was a measured extra, and it does not work.
 - The camera stays out until version 1 has data.
-- Version 1 uses the Bluetooth keyboard (2026-12-27), before test 3 is complete.
+- Version 1 uses the Bluetooth keyboard (2026-12-27), with two restarts tested and one try after an hour without use.
